@@ -16,6 +16,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Install pinned JSON schema test dependency
+        run: python3 -m pip install -r tests/requirements-json-contract.txt
       - name: Configure optimized library and benchmarks
         run: >-
           cmake -S . -B build-release -G Ninja

@@ -11,6 +11,7 @@
 #include "match.h"
 #include "team.h"
 #include "simulation_cli.h"
+#include "sporting_json.h"
 #include <errno.h>
 #include <inttypes.h>
 #include <limits.h>
@@ -44,6 +45,7 @@ typedef struct cli {
     const char *error_message;
     const char *error_path;
     int exit_code;
+    bool wire_v2;
 } cli_t;
 
 typedef struct snapshot_storage {
@@ -113,7 +115,6 @@ static int push(json_value_t *a,json_value_t *value) {
 }
 static int str(json_value_t *o,const char *key,const char *s) {return put(o,key,json_text(s));}
 static int num(json_value_t *o,const char *key,uint64_t n) {return put(o,key,json_number(n));}
-static int signed_num(json_value_t *o,const char *key,int64_t n) {return put(o,key,json_signed(n));}
 static int boolean(json_value_t *o,const char *key,bool b) {return put(o,key,json_bool(b));}
 
 static int snapshot(cli_t *c,const json_value_t *root, competition_t **result) {
@@ -190,6 +191,7 @@ static int snapshot(cli_t *c,const json_value_t *root, competition_t **result) {
     free(storage);
     if(status!=0) {
         if(status==-ENOMEM) return fail(c,4,"RESOURCE_EXHAUSTED","Competition allocation failed",NULL);
+        if(c->wire_v2 && status==-EOVERFLOW) return fail(c,2,"LIMIT_EXCEEDED","Competition arithmetic exceeds native bounds","/competition");
         return fail(c,3,"INVALID_SNAPSHOT","Native competition validation rejected the snapshot","/competition");
     }
     return 0;
@@ -378,7 +380,10 @@ oom:json_free(cal);json_free(rounds);calendar_destroy(calendar);
 
 static int parse_rules(cli_t *c,const json_value_t *x,match_rules_t *rules) {
     if(match_rules_default(rules))return fail(c,1,"INTERNAL_ERROR","Cannot initialize match rules",NULL);
-    if(!x)return 0;
+    if(!x) {
+        if(c->wire_v2)return fail(c,2,"INVALID_REQUEST","Explicit rules required","/rules");
+        return 0;
+    }
     static const char *const names[]={"goal_thresholds_tenths","post_eighth_step_tenths",
         "limit_victory_enabled","limit_victory_max_gap_tenths","limit_victory_include_subthreshold",
         "limit_draw_enabled","limit_draw_min_gap_tenths","limit_draw_include_subthreshold",
@@ -412,9 +417,66 @@ static int parse_rules(cli_t *c,const json_value_t *x,match_rules_t *rules) {
     for(size_t i=0;i<sizeof(flags)/sizeof(flags[0]);++i)
         if(json_boolean(json_get(x,flags[i].name),flags[i].dst))
             return fail(c,2,"INVALID_REQUEST","All rule flags must be booleans","/rules");
-    if(match_rules_validate(rules))return fail(c,2,"INVALID_REQUEST","Native scoring-rule validation failed","/rules");
+    if(c->wire_v2 ? match_rules_validate_configurable(rules) : match_rules_validate(rules))return fail(c,2,"INVALID_REQUEST","Native scoring-rule validation failed","/rules");
     return 0;
 }
+static int parse_policy(cli_t *c,const json_value_t *x,sporting_policy_t *out) {
+    if(!FIELDS(x,"championship_points","ranking_criteria","head_to_head_scope","fantasy_total_basis"))
+        return fail(c,2,"INVALID_REQUEST","Complete sporting policy required","/sporting_policy");
+    sporting_policy_t policy={0};
+    const json_value_t *points=json_get(x,"championship_points");
+    uint64_t win,draw,loss;
+    if(!FIELDS(points,"win","draw","loss") ||
+       !bounded_int(json_get(points,"win"),0U,UINT32_MAX,&win) ||
+       !bounded_int(json_get(points,"draw"),0U,UINT32_MAX,&draw) ||
+       !bounded_int(json_get(points,"loss"),0U,UINT32_MAX,&loss))
+        return fail(c,2,"INVALID_REQUEST","All championship awards must be unsigned integers","/sporting_policy/championship_points");
+    policy.points=(championship_points_t){(uint32_t)win,(uint32_t)draw,(uint32_t)loss};
+    const json_value_t *criteria=json_get(x,"ranking_criteria");
+    policy.criterion_count=json_count(criteria);
+    if(json_kind(criteria)!=JSON_ARRAY || policy.criterion_count==0U || policy.criterion_count>6U)
+        return fail(c,2,"INVALID_REQUEST","One to six ordered criteria required","/sporting_policy/ranking_criteria");
+    static const struct {const char *name; sporting_criterion_t value;} names[]={
+        {"championship_points",SPORTING_CHAMPIONSHIP_POINTS},
+        {"fantasy_total",SPORTING_FANTASY_TOTAL},
+        {"goal_difference",SPORTING_GOAL_DIFFERENCE},
+        {"goals_for",SPORTING_GOALS_FOR},
+        {"goals_against",SPORTING_GOALS_AGAINST},
+        {"head_to_head",SPORTING_HEAD_TO_HEAD}
+    };
+    for(size_t i=0U;i<policy.criterion_count;++i) {
+        const char *name=json_string(json_at(criteria,i));
+        size_t j=0U;
+        while(j<sizeof(names)/sizeof(names[0]) && (!name || strcmp(name,names[j].name)!=0))++j;
+        if(j==sizeof(names)/sizeof(names[0]))
+            return fail(c,2,"INVALID_REQUEST","Unknown sporting criterion","/sporting_policy/ranking_criteria");
+        policy.criteria[i]=names[j].value;
+    }
+    const json_value_t *scope=json_get(x,"head_to_head_scope");
+    const json_value_t *basis=json_get(x,"fantasy_total_basis");
+    if(!enum_str(scope,"resolved_rounds","completed_season_only"))
+        return fail(c,2,"INVALID_REQUEST","Unknown head-to-head scope","/sporting_policy/head_to_head_scope");
+    if(!enum_str(basis,"intrinsic","home_adjusted"))
+        return fail(c,2,"INVALID_REQUEST","Unknown fantasy total basis","/sporting_policy/fantasy_total_basis");
+    policy.head_to_head_scope=strcmp(json_string(scope),"resolved_rounds")==0?
+        SPORTING_H2H_RESOLVED_ROUNDS:SPORTING_H2H_COMPLETED_SEASON_ONLY;
+    policy.fantasy_total_basis=strcmp(json_string(basis),"intrinsic")==0?
+        SPORTING_FANTASY_TOTAL_INTRINSIC:SPORTING_FANTASY_TOTAL_HOME_ADJUSTED;
+    if(sporting_policy_validate(&policy))
+        return fail(c,2,"INVALID_REQUEST","Native sporting policy validation failed","/sporting_policy/ranking_criteria");
+    *out=policy;
+    return 0;
+}
+
+static json_value_t *copy_configuration(const json_value_t *value) {
+    char *serialized=json_serialize(value,INPUT_LIMIT);
+    if(!serialized)return NULL;
+    json_value_t *copy=NULL;
+    int status=json_parse(serialized,strlen(serialized),&copy);
+    free(serialized);
+    return status==0?copy:NULL;
+}
+
 static int parse_scope(cli_t *c, const json_value_t *req, season_resolution_scope_t *scope) {
     const char *name=json_string(json_get(req,"scope"));
     if(!name || !enum_str(json_get(req,"scope"),"FULL_SEASON","FINALIZED_PREFIX"))
@@ -430,37 +492,16 @@ static int parse_backend(cli_t *c,const json_value_t *req,season_ranking_backend
     return 0;
 }
 
-/* Return a fully owned JSON object for a native sorted ranking entry. */
-static json_value_t *rank_json(const season_resolution_t *r, size_t position) {
-    season_rank_entry_t e;
-    if(season_resolution_rank_at(r,position,&e))return NULL;
-    team_uuid_t id;
-    if(season_resolution_team_uuid_at(r,e.team_index,&id))return NULL;
-    char uuid[TEAM_UUID_TEXT_SIZE];
-    if(team_uuid_format(&id,uuid))return NULL;
-    json_value_t *o=json_new(JSON_OBJECT);
-    if(!o)return NULL;
-    uint64_t played=(uint64_t)e.standings.wins+e.standings.draws+e.standings.losses;
-    if(str(o,"team_uuid",uuid)||num(o,"sporting_rank",e.sporting_rank)||
-       num(o,"championship_points",e.standings.championship_points)||
-       num(o,"fantasy_total_tenths",e.fantasy_total_tenths)||
-       signed_num(o,"goal_difference",e.goal_difference)||num(o,"played",played)||
-       num(o,"wins",e.standings.wins)||num(o,"draws",e.standings.draws)||
-       num(o,"losses",e.standings.losses)||num(o,"goals_for",e.goal_stats.goals_for)||
-       num(o,"goals_against",e.goal_stats.goals_against)) {json_free(o);return NULL;}
-    return o;
-}
 static json_value_t *resolution_json(cli_t *c,const season_resolution_t *r,
                                      const competition_t *comp,const char *kind,
                                      const char *scope,size_t total_rounds) {
-    (void)c;
     json_value_t *o=json_new(JSON_OBJECT), *ranks=json_new(JSON_ARRAY), *fixtures=json_new(JSON_ARRAY);
     if(!o || !ranks || !fixtures)goto fail;
     size_t count=season_resolution_round_count(r);
     if(str(o,"scope",scope)||str(o,"calendar_kind",kind)||num(o,"evaluated_rounds",count)||
        boolean(o,"provisional",count!=total_rounds))goto fail;
     for(size_t i=0;i<season_resolution_team_count(r);++i)
-        if(push(ranks,rank_json(r,i)))goto fail;
+        if(push(ranks,sporting_rank_json(r,i,c->wire_v2)))goto fail;
     if(put(o,"standings",ranks)) {ranks=NULL;goto fail;}
     ranks=NULL;
     /* Stable fixture order is by round, then by the home/away UUIDs. */
@@ -503,12 +544,15 @@ static json_value_t *resolution_json(cli_t *c,const season_resolution_t *r,
     return o;
 fail:json_free(ranks);json_free(fixtures);json_free(o);return NULL;
 }
-static int resolve_response(cli_t *c,const json_value_t *req, const competition_t *comp,json_value_t **result) {
+static int resolve_response(cli_t *c,const json_value_t *req, const competition_t *comp,
+                            const match_rules_t *explicit_rules,
+                            const sporting_policy_t *policy,json_value_t **result) {
     season_resolution_scope_t scope;
     season_ranking_backend_t backend;
     match_rules_t rules;
-    if(parse_scope(c,req,&scope)||parse_backend(c,req,&backend)||
-       parse_rules(c,json_get(req,"rules"),&rules))return -1;
+    if(parse_scope(c,req,&scope)||parse_backend(c,req,&backend))return -1;
+    if(explicit_rules)rules=*explicit_rules;
+    else if(parse_rules(c,json_get(req,"rules"),&rules))return -1;
     const json_value_t *sel=json_get(req,"calendar");
     const char *kind=json_string(json_get(sel,"kind"));
     if(!kind || (strcmp(kind,"original")!=0 && strcmp(kind,"generated")!=0))
@@ -533,10 +577,12 @@ static int resolve_response(cli_t *c,const json_value_t *req, const competition_
     }
     season_resolution_options_t opts={scope,backend};
     season_resolution_t *resolution=NULL;
-    int rc=season_resolve_with_options(comp,calendar,&rules,&opts,&resolution);
+    int rc=policy ? season_resolve_with_policy(comp,calendar,&rules,&opts,policy,&resolution)
+                  : season_resolve_with_options(comp,calendar,&rules,&opts,&resolution);
     calendar_destroy(calendar);
     if(rc) {
         if(rc==-EAGAIN)return fail(c,3,"PENDING_SCORES","FULL_SEASON requires FINAL scores for all teams and rounds","/scope");
+        if(policy && rc==-EOVERFLOW)return fail(c,2,"LIMIT_EXCEEDED","Season arithmetic exceeds native bounds",NULL);
         if(rc==-ENOMEM)return fail(c,4,"RESOURCE_EXHAUSTED","Season resolution allocation failed",NULL);
         return fail(c,3,"INVALID_SNAPSHOT","Native season resolution rejected the request",NULL);
     }
@@ -570,7 +616,7 @@ static json_value_t *envelope(const cli_t *c, const char *operation,
        str(engine,"id",CRD_ENGINE_ID)) {
         json_free(o);json_free(engine);json_free(result);return NULL;
     }
-    if(str(o,"schema_version","1.0") ||
+    if(str(o,"schema_version",c->wire_v2?"2.0":"1.0") ||
        put(o,"request_id",c->request_id?json_text(c->request_id):json_new(JSON_NULL))) {
         json_free(o);json_free(engine);json_free(result);return NULL;
     }
@@ -602,8 +648,9 @@ static int process(cli_t *c, const json_value_t *req, const char **operation,
     const char *id=json_string(json_get(req,"request_id"));
     if(valid_request_id(id))c->request_id=id;
     const json_value_t *v=json_get(req,"schema_version");
-    if(!v || json_kind(v)!=JSON_STRING || strcmp(json_string(v),"1.0")!=0)
-        return fail(c,2,"INVALID_SCHEMA_VERSION","Supported JSON CLI schema_version is 1.0","/schema_version");
+    if(!enum_str(v,"1.0","2.0"))
+        return fail(c,2,"INVALID_SCHEMA_VERSION","Supported JSON CLI schema_versions are 1.0 and 2.0","/schema_version");
+    c->wire_v2=strcmp(json_string(v),"2.0")==0;
     if(!c->request_id)
         return fail(c,2,"INVALID_REQUEST","request_id must be 1..64 ASCII identifier characters","/request_id");
     *operation=json_string(json_get(req,"operation"));
@@ -614,14 +661,27 @@ static int process(cli_t *c, const json_value_t *req, const char **operation,
         return fail(c,2,"INVALID_REQUEST","Unknown operation","/operation");
     if(observations_destination && strcmp(op,"simulate")!=0)
         return fail(c,2,"INVALID_REQUEST","--observations-file is only valid for simulate","/operation");
-    if((strcmp(op,"validate")==0 && !FIELDS(req,"schema_version","request_id","operation","competition")) ||
+    if((!c->wire_v2 && (json_get(req,"sporting_policy") ||
+        (strcmp(op,"validate")==0 && json_get(req,"rules")))) ||
+        (strcmp(op,"validate")==0 && !FIELDS(req,"schema_version","request_id","operation","competition","rules","sporting_policy")) ||
         (strcmp(op,"generate")==0 && !FIELDS(req,"schema_version","request_id","operation","competition","generator","sample_index")) ||
-        (strcmp(op,"resolve")==0 && !FIELDS(req,"schema_version","request_id","operation","competition","scope","calendar","rules","ranking_backend")) ||
-        (strcmp(op,"simulate")==0 && !FIELDS(req,"schema_version","request_id","operation","competition", "scope", "generator", "requested_samples", "max_generation_attempts", "statistics", "ranking_backend", "rules", "unique_only", "track_uniqueness", "uniqueness_memory_limit_bytes", "progress_every_attempts", "emit_progress")))
+        (strcmp(op,"resolve")==0 && !FIELDS(req,"schema_version","request_id","operation","competition","scope","calendar","rules","sporting_policy","ranking_backend")) ||
+        (strcmp(op,"simulate")==0 && !FIELDS(req,"schema_version","request_id","operation","competition", "scope", "generator", "requested_samples", "max_generation_attempts", "statistics", "ranking_backend", "rules", "sporting_policy", "unique_only", "track_uniqueness", "uniqueness_memory_limit_bytes", "progress_every_attempts", "emit_progress")))
         return fail(c,2,"INVALID_REQUEST","Request contains unsupported or unknown properties",NULL);
     competition_t *comp=NULL;
     if(snapshot(c,req,&comp))return -1;
     int status=0;
+    sporting_policy_t policy;
+    match_rules_t explicit_rules;
+    const sporting_policy_t *selected_policy=NULL;
+    if(c->wire_v2 && strcmp(op,"generate")!=0) {
+        if(parse_rules(c,json_get(req,"rules"),&explicit_rules) ||
+           parse_policy(c,json_get(req,"sporting_policy"),&policy)) {
+            competition_destroy(comp);
+            return -1;
+        }
+        selected_policy=&policy;
+    }
     if(strcmp(op,"validate")==0) {
         *result=validate_response(comp);
         if(!*result)status=fail(c,4,"RESOURCE_EXHAUSTED","Cannot construct validation response",NULL);
@@ -630,13 +690,15 @@ static int process(cli_t *c, const json_value_t *req, const char **operation,
         if(!*result)status=fail(c,4,"RESOURCE_EXHAUSTED","Cannot allocate calendar response",NULL);
         else status=generate_response(c,req,comp,*result);
     } else if(strcmp(op,"resolve")==0) {
-        status=resolve_response(c,req,comp,result);
+        status=resolve_response(c,req,comp,selected_policy?&explicit_rules:NULL,
+                                selected_policy,result);
     } else {
         match_rules_t rules;
         calendar_options_t generator;
         season_resolution_scope_t scope;
         season_ranking_backend_t backend;
-        if(parse_rules(c,json_get(req,"rules"),&rules) ||
+        if(selected_policy)rules=explicit_rules;
+        if((!selected_policy && parse_rules(c,json_get(req,"rules"),&rules)) ||
            parse_generator(c,json_get(req,"generator"),false,&generator) ||
            parse_scope(c,req,&scope) || parse_backend(c,req,&backend)) {
             status=-1;
@@ -646,11 +708,18 @@ static int process(cli_t *c, const json_value_t *req, const char **operation,
             options.scope=scope;
             options.ranking_backend=backend;
             simulation_error_t err={0};
-            if(simulation_cli_run(req,comp,&rules,&options,c->request_id,
+            if(simulation_cli_run(req,comp,&rules,&options,selected_policy,c->request_id,
                                   observations_destination,result,csv,&err))
                 status=fail(c,err.exit_code,err.code,err.message,err.path);
         }
     }
+    /* The complete validated objects are already the effective values: no
+     * native normalization/defaulting occurs on the explicit v2 path. Copy
+     * their JSON trees; do not retain borrowed request objects in the result. */
+    if(!status && selected_policy &&
+       (put(*result,"effective_rules",copy_configuration(json_get(req,"rules"))) ||
+        put(*result,"effective_sporting_policy",copy_configuration(json_get(req,"sporting_policy")))))
+        status=fail(c,4,"RESOURCE_EXHAUSTED","Cannot copy effective sporting configuration",NULL);
     competition_destroy(comp);
     if(status) {json_free(*result);*result=NULL;}
     return status;
@@ -697,7 +766,7 @@ int main(int argc, char **argv) {
     cli_t c={0};
     simulation_csv_t csv={0};
     const char *observations_destination=NULL;
-    /* A metadata query is the sole plain-text exception to JSON CLI v1. */
+    /* A metadata query is the sole plain-text exception to the JSON CLI. */
     if(argc==2 && strcmp(argv[1],"--version")==0) {
         if(printf("crd-json %s\n",CRD_ENGINE_VERSION)<0 ||
            fflush(stdout)!=0)return 5;

@@ -8,7 +8,9 @@ not part of the installed static library.
 - `external_consumer/` is an independent CMake project that tests the installed
   `CentralRankingDogma::central_ranking_dogma` package and public headers.
 - `python_subprocess_consumer/crd_consumer.py` demonstrates the versioned JSON
-  subprocess protocol through the installed `crd-json` executable.
+  subprocess protocol through the installed `crd-json` executable, with
+  explicit [wire 1.0/2.0](../docs/integration/json-cli-v2.md) dispatch. V2
+  requests require a supporting development or released build.
 
 The interactive educational CLI source is maintained with the native executable
 adapters in `native/cli/educational/`, not in the examples directory. Run the

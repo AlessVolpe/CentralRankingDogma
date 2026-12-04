@@ -214,8 +214,8 @@ success and return `-EIO` on a detected flush/write failure. Neither closes
 the stream or guarantees durable storage. The summary marker is a format
 distinction, not the policy itself. Record the full effective configuration,
 source snapshot, executable/build identity and artifact identities alongside
-both CSVs. The [wire 2.0 contract](../integration/json-cli-v2.md) will specify
-the transport in PR 6. The existing 3.1.2 analysis tool rejects either
+both CSVs. The [wire 2.0 contract](../integration/json-cli-v2.md) specifies
+the policy-aware observation transport implemented in PR 6. The existing 3.1.2 analysis tool rejects either
 policy-aware observation marker or the policy-aware summary marker; matching
 original-calendar standings do not justify pooling different policies.
 

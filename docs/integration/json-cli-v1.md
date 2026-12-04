@@ -37,7 +37,10 @@ PR B renames it to `crd-json` under the CMake runtime bindir (normally
 `crd-json --version` exits zero and prints
 `crd-json 3.1.4` followed by LF to stdout, with empty stderr and no
 stdin request. It is the **only** non-JSON stdout success mode. The JSON wire
-schema remains `1.0` independent of the native 3.1.4 package version.
+schema of the published 3.1.4 release remains `1.0` independent of the native
+package version. The 3.2.0 development executable additionally supports
+[wire 2.0](json-cli-v2.md) through explicit version dispatch; this document
+continues to specify the unchanged v1 interface.
 Containerization belongs to the future Python worker, not the standalone
 native executable.
 

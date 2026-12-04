@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: GPL-3.0-only
  */
 #include "simulation_cli.h"
+#include "sporting_json.h"
 #include "team.h"
 #include <errno.h>
 #include <math.h>
@@ -49,9 +50,6 @@ static int text(json_value_t *obj, const char *key, const char *value) {
 }
 static int integer(json_value_t *obj, const char *key, uint64_t value) {
     return insert(obj, key, json_number(value));
-}
-static int signed_integer(json_value_t *obj, const char *key, int64_t value) {
-    return insert(obj, key, json_signed(value));
 }
 static int boolean(json_value_t *obj, const char *key, bool value) {
     return insert(obj, key, json_bool(value));
@@ -101,6 +99,7 @@ static int opt_size(const json_value_t *obj, const char *key,
 typedef struct progress_context {
     const char *request_id; /* validated ASCII identifier from main.c */
     bool emit;
+    bool wire_v2;
     bool io_failed;
     size_t last_attempts;
     size_t last_accepted;
@@ -111,9 +110,9 @@ static bool emit_progress(progress_context_t *p, size_t attempts, size_t accepte
         (p->last_attempts == attempts && p->last_accepted == accepted))
         return true;
     if (fprintf(stderr,
-        "{\"schema_version\":\"1.0\",\"request_id\":\"%s\","
+        "{\"schema_version\":\"%s\",\"request_id\":\"%s\","
         "\"event\":\"progress\",\"attempts\":%zu,\"accepted_samples\":%zu}\n",
-        p->request_id, attempts, accepted) < 0 || fflush(stderr) != 0) {
+        p->wire_v2?"2.0":"1.0", p->request_id, attempts, accepted) < 0 || fflush(stderr) != 0) {
         p->io_failed = true;
         return false;
     }
@@ -169,41 +168,16 @@ int simulation_csv_commit(simulation_csv_t *csv) {
     return 0;
 }
 
-static json_value_t *baseline_json(const season_resolution_t *baseline) {
-    json_value_t *array = json_new(JSON_ARRAY);
-    if (!array) return NULL;
-    size_t teams = season_resolution_team_count(baseline);
-    for (size_t i = 0U; i < teams; ++i) {
-        season_rank_entry_t rank;
-        team_uuid_t id;
-        char uuid[TEAM_UUID_TEXT_SIZE];
-        if (season_resolution_rank_at(baseline,i,&rank) ||
-            season_resolution_team_uuid_at(baseline,rank.team_index,&id) ||
-            team_uuid_format(&id,uuid)) goto fail;
-        json_value_t *entry = json_new(JSON_OBJECT);
-        if (!entry) goto fail;
-        uint64_t played = (uint64_t)rank.standings.wins +
-                          rank.standings.draws + rank.standings.losses;
-        if (text(entry,"team_uuid",uuid) ||
-            integer(entry,"sporting_rank",rank.sporting_rank) ||
-            integer(entry,"championship_points",rank.standings.championship_points) ||
-            integer(entry,"fantasy_total_tenths",rank.fantasy_total_tenths) ||
-            signed_integer(entry,"goal_difference",rank.goal_difference) ||
-            integer(entry,"played",played) ||
-            integer(entry,"wins",rank.standings.wins) ||
-            integer(entry,"draws",rank.standings.draws) ||
-            integer(entry,"losses",rank.standings.losses) ||
-            integer(entry,"goals_for",rank.goal_stats.goals_for) ||
-            integer(entry,"goals_against",rank.goal_stats.goals_against)) {
-            json_free(entry);
-            goto fail;
+static json_value_t *baseline_json(const season_resolution_t *baseline, bool wire_v2) {
+    json_value_t *array=json_new(JSON_ARRAY);
+    if(!array)return NULL;
+    for(size_t i=0U;i<season_resolution_team_count(baseline);++i) {
+        if(append(array,sporting_rank_json(baseline,i,wire_v2))) {
+            json_free(array);
+            return NULL;
         }
-        if (append(array,entry)) goto fail;
     }
     return array;
-fail:
-    json_free(array);
-    return NULL;
 }
 
 static json_value_t *basic_json(const monte_carlo_result_t *result,
@@ -322,7 +296,7 @@ fail:
 
 static json_value_t *result_json(const monte_carlo_result_t *result,
                                  const char *view, bool csv_staged,
-                                 size_t source_rounds) {
+                                 size_t source_rounds, bool wire_v2) {
     json_value_t *out=json_new(JSON_OBJECT);
     if(!out)return NULL;
     size_t count=monte_carlo_result_team_count(result);
@@ -348,7 +322,7 @@ static json_value_t *result_json(const monte_carlo_result_t *result,
         integer(out,"accepted_samples",monte_carlo_result_accepted(result)) ||
         integer(out,"evaluated_rounds",monte_carlo_result_evaluated_rounds(result)) ||
         boolean(out,"provisional",monte_carlo_result_evaluated_rounds(result)!=source_rounds) ||
-        insert(out,"baseline",baseline_json(baseline)) ||
+        insert(out,"baseline",baseline_json(baseline,wire_v2)) ||
         boolean(out,"observations_file",csv_staged) ||
         text(out,"statistics_view",view))goto fail;
     if(strcmp(view,"basic")!=0 && insert(out,"advanced",advanced_json(result)))goto fail;
@@ -363,6 +337,7 @@ int simulation_cli_run(const json_value_t *request,
                        const competition_t *competition,
                        const match_rules_t *rules,
                        const monte_carlo_options_t *given,
+                       const sporting_policy_t *policy,
                        const char *request_id,
                        const char *observations_destination,
                        json_value_t **out_result,
@@ -407,12 +382,12 @@ int simulation_cli_run(const json_value_t *request,
         }
     }
     monte_carlo_result_t *native=NULL;
-    progress_context_t progress={request_id,emit,false,SIZE_MAX,SIZE_MAX};
+    progress_context_t progress={request_id,emit,policy!=NULL,false,SIZE_MAX,SIZE_MAX};
     stop_requested=0;
     void (*previous_int)(int)=signal(SIGINT,request_stop);
     void (*previous_term)(int)=signal(SIGTERM,request_stop);
-    int status=monte_carlo_run(competition,rules,&options,csv,progress_callback,
-                               &progress,&native);
+    int status=policy ? monte_carlo_run_with_policy(competition,rules,&options,policy,csv,progress_callback,&progress,&native)
+                      : monte_carlo_run(competition,rules,&options,csv,progress_callback,&progress,&native);
     if(previous_int!=SIG_ERR)(void)signal(SIGINT,previous_int);
     if(previous_term!=SIG_ERR)(void)signal(SIGTERM,previous_term);
     if(csv && (fflush(csv)!=0 || ferror(csv)))status=-EIO;
@@ -427,13 +402,15 @@ int simulation_cli_run(const json_value_t *request,
             return set_error(out_error,3,"PENDING_SCORES","Simulation needs a nonempty FINAL round prefix","/scope");
         if(status==-ENOTSUP)
             return set_error(out_error,3,"UNSUPPORTED_CALENDAR","Calendar violates generator constraints","/competition/rounds");
+        if(policy && status==-EOVERFLOW)
+            return set_error(out_error,2,"LIMIT_EXCEEDED","Native simulation arithmetic exceeds bounds",NULL);
         if(status==-ENOMEM || status==-EOVERFLOW)
             return set_error(out_error,4,"RESOURCE_EXHAUSTED","Native simulation resource budget exceeded",NULL);
         if(status==-EIO)
             return set_error(out_error,5,"IO_ERROR","Simulation observation or progress stream failed",NULL);
         return set_error(out_error,3,"INVALID_SNAPSHOT","Native simulation rejected the snapshot or options",NULL);
     }
-    /* The v1 response schema caps diagnostics at UINT32_MAX. Preserve its
+    /* Both response schemas cap diagnostics at UINT32_MAX. Preserve their
      * strictness rather than silently emitting out-of-schema large counters. */
     if(strcmp(view,"basic")!=0) {
         calendar_diagnostics_t d={0};
@@ -446,10 +423,11 @@ int simulation_cli_run(const json_value_t *request,
             monte_carlo_result_destroy(native);
             simulation_csv_discard(out_csv);
             return set_error(out_error,2,"LIMIT_EXCEEDED",
-                             "Simulation diagnostics exceed JSON v1 integer bounds",NULL);
+                             policy?"Simulation diagnostics exceed JSON v2 integer bounds":
+                                    "Simulation diagnostics exceed JSON v1 integer bounds",NULL);
         }
     }
-    *out_result=result_json(native,view,csv!=NULL,competition_round_count(competition));
+    *out_result=result_json(native,view,csv!=NULL,competition_round_count(competition),policy!=NULL);
     monte_carlo_result_destroy(native);
     if(!*out_result) {
         simulation_csv_discard(out_csv);

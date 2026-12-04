@@ -20,7 +20,7 @@ installed include paths and the exported CMake target remain stable.
 | `native/src/simulation/` | Monte Carlo orchestration and aggregates | Preserve cancellation, deduplication and CSV contracts |
 | `native/src/support/` | Allocation, profiling and common utilities | Keep test-only instrumentation out of production exports |
 | `native/src/internal/` | Private implementation headers | Never install or expose as public API |
-| `native/cli/json/` | `crd-json` request/response transport | Preserve JSON schema v1; never link JSON parsing into the library |
+| `native/cli/json/` | `crd-json` request/response transport | Dispatch wire 1.0/2.0; never link JSON parsing into the library |
 | `native/cli/educational/` | Interactive `crd-cli` adapter | Treat as an executable consumer, not a public ABI |
 | `cmake/` | Compiler/sanitizer and installed-package rules | Keep the canonical exported target stable |
 | `benchmarks/` | Optional native performance executables | Avoid asserting universal timing guarantees |
@@ -34,7 +34,7 @@ installed include paths and the exported CMake target remain stable.
 | `research/tools/` | Import, run, analyze, profile and evidence verification | Run from repository root; record provenance |
 | `research/results/3.1.2/` | Published scoped synthetic measurements | Immutable evidence; do not regenerate in maintenance PRs |
 | `research/results/3.2.0/` | Scoped head-to-head pilot observations | Retain raw paired blocks and source provenance; do not overwrite |
-| `schemas/` | Versioned JSON request/response/progress contracts | Historical `leaderboard-cli-v1-*` filenames are intentional |
+| `schemas/` | Versioned JSON request/response/progress contracts | Historical `leaderboard-cli-v1-*` filenames are intentional; wire 2.0 uses `crd-cli-v2-*` |
 | `scripts/` | Documentation and commit-policy validation | Keep local commands aligned with GitHub Actions |
 | `docs/reference/` | Current scientific module papers | Document contracts, assumptions, proofs and limitations |
 | `docs/archive/` | Historical documents and milestone snapshots | Do not rewrite to match current naming |
@@ -56,8 +56,9 @@ exported as production dependencies.
 2. If a public contract changes, update its corresponding
    [scientific reference](../index.md#module-sub-papers), examples and installed
    consumer verification.
-3. If transport changes, update [JSON CLI v1](../integration/json-cli-v1.md),
-   `schemas/`, schema fixtures and Python subprocess tests together. A wire
+3. If transport changes, update the applicable [JSON CLI v1](../integration/json-cli-v1.md)
+   or [JSON CLI v2](../integration/json-cli-v2.md) contract, `schemas/`, schema
+   fixtures and Python subprocess tests together. A wire
    breaking change requires an explicit new schema version.
 4. If research methodology changes, record a new experiment and provenance;
    **do not** overwrite [3.1.2 results](../research/results-3.1.2.md).

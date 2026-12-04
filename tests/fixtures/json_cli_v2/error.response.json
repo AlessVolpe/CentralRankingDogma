@@ -1,0 +1,14 @@
+{
+  "schema_version": "2.0",
+  "request_id": "example-001",
+  "engine": {
+    "version": "3.1.4",
+    "id": "example-build-v2"
+  },
+  "ok": false,
+  "error": {
+    "code": "INVALID_REQUEST",
+    "message": "Complete sporting policy required",
+    "path": "/sporting_policy"
+  }
+}

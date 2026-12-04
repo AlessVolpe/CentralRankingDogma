@@ -49,14 +49,30 @@ def invoke(binary: str | Path, request: dict[str, Any], *, timeout: float = 30.0
         raise CRDTransportError(f"cannot execute crd-json: {exc}") from exc
 
     stdout = completed.stdout
+    if len(stdout) > 8 * 1024 * 1024:
+        raise CRDTransportError("response exceeds the 8 MiB limit")
     if not stdout.endswith(b"\n") or stdout.count(b"\n") != 1:
         raise CRDTransportError("expected one newline-terminated JSON response")
     try:
         response = json.loads(stdout.decode("utf-8"))
     except (UnicodeError, ValueError) as exc:
         raise CRDTransportError("invalid UTF-8 or JSON on stdout") from exc
-    if not isinstance(response, dict) or response.get("schema_version") != "1.0":
-        raise CRDTransportError("unsupported or missing response schema_version")
+    if not isinstance(response, dict):
+        raise CRDTransportError("response must be a JSON object")
+    requested_version = request.get("schema_version")
+    version = response.get("schema_version")
+    # Pre-dispatch failures use the historical v1 bootstrap envelope. Accept
+    # an unsupported-version error from an older executable, never its v1
+    # success as a v2 result, and never retry with an implicit policy.
+    error = response.get("error")
+    bootstrap = (version == "1.0" and response.get("ok") is False and
+                 completed.returncode != 0 and not completed.stderr and
+                 isinstance(error, dict) and
+                 (error.get("code") == "INVALID_SCHEMA_VERSION" or
+                  (response.get("request_id") is None and error.get("code") in
+                   ("INVALID_JSON", "LIMIT_EXCEEDED", "RESOURCE_EXHAUSTED", "IO_ERROR"))))
+    if not bootstrap and (version not in ("1.0", "2.0") or version != requested_version):
+        raise CRDTransportError("response schema_version does not match request")
     engine = response.get("engine")
     if not isinstance(engine, dict) or not isinstance(engine.get("id"), str) or not engine["id"]:
         raise CRDTransportError("missing native engine identity")
@@ -67,22 +83,60 @@ def invoke(binary: str | Path, request: dict[str, Any], *, timeout: float = 30.0
             raise CRDTransportError("response request_id does not match request")
 
     events = []
+    last_attempts = last_accepted = 0
     try:
         for line in completed.stderr.splitlines():
             if not line:
                 continue
             event = json.loads(line.decode("utf-8"))
-            if not isinstance(event, dict) or event.get("event") != "progress" or \
-                    event.get("schema_version") != "1.0":
+            if (not isinstance(event, dict) or event.get("event") != "progress" or
+                    event.get("schema_version") != version or
+                    event.get("request_id") != request_id or
+                    request.get("operation") != "simulate" or not request.get("emit_progress")):
                 raise ValueError("unexpected progress event")
+            attempts, accepted = event.get("attempts"), event.get("accepted_samples")
+            if (type(attempts) is not int or type(accepted) is not int or
+                    not last_attempts <= attempts <= 100000 or
+                    not last_accepted <= accepted <= min(attempts, 10000)):
+                raise ValueError("invalid or nonmonotonic progress counters")
+            last_attempts, last_accepted = attempts, accepted
             events.append(event)
     except (UnicodeError, ValueError) as exc:
-        raise CRDTransportError("unexpected non-JSON data on stderr") from exc
+        raise CRDTransportError("invalid progress stream on stderr") from exc
 
     ok = response.get("ok")
     if ok is True and completed.returncode == 0:
         if response.get("operation") != request.get("operation") or "result" not in response:
             raise CRDTransportError("success envelope missing operation or result")
+        result = response["result"]
+        if not isinstance(result, dict):
+            raise CRDTransportError("success result must be a JSON object")
+        if version == "2.0" and request.get("operation") != "generate":
+            if (result.get("effective_rules") != request.get("rules") or
+                    result.get("effective_sporting_policy") != request.get("sporting_policy")):
+                raise CRDTransportError("effective sporting configuration does not match request")
+            policy = result.get("effective_sporting_policy")
+            if not isinstance(policy, dict) or policy.get("fantasy_total_basis") not in ("intrinsic", "home_adjusted"):
+                raise CRDTransportError("invalid effective sporting policy")
+            if request.get("operation") in ("resolve", "simulate"):
+                rows = result.get("standings" if request["operation"] == "resolve" else "baseline")
+                if not isinstance(rows, list) or not rows:
+                    raise CRDTransportError("missing standings")
+                key = policy["fantasy_total_basis"] + "_fantasy_total_tenths"
+                total_fields = ("intrinsic_fantasy_total_tenths",
+                                "home_adjusted_fantasy_total_tenths", "fantasy_total_tenths")
+                for row in rows:
+                    if (not isinstance(row, dict) or
+                            any(type(row.get(field)) is not int or not 0 <= row[field] <= 4294967295
+                                for field in total_fields) or
+                            row["fantasy_total_tenths"] != row[key] or
+                            row["home_adjusted_fantasy_total_tenths"] < row["intrinsic_fantasy_total_tenths"]):
+                        raise CRDTransportError("inconsistent fantasy totals")
+        elif "effective_rules" in result or "effective_sporting_policy" in result:
+            raise CRDTransportError("unexpected sporting configuration in result")
+        if request.get("operation") == "simulate" and request.get("emit_progress"):
+            if not events or (last_attempts, last_accepted) != (result.get("attempts"), result.get("accepted_samples")):
+                raise CRDTransportError("terminal progress does not match result")
         return response, events
     if ok is False and completed.returncode != 0:
         err = response.get("error")

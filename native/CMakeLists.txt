@@ -79,6 +79,7 @@ crd_apply_dev_options(crd_cli)
 add_executable(crd_json
         cli/json/main.c
         cli/json/simulation_cli.c
+        cli/json/sporting_json.c
         cli/json/json_value.c)
 set_target_properties(crd_json PROPERTIES
         OUTPUT_NAME "crd-json" C_EXTENSIONS OFF
@@ -94,13 +95,18 @@ crd_apply_dev_options(crd_json)
 set(json_engine_fingerprints "${PROJECT_VERSION}|${CMAKE_C_COMPILER_ID}|
     ${CMAKE_C_COMPILER_VERSION}|${CMAKE_SYSTEM_NAME}|${CMAKE_SYSTEM_PROCESSOR}|
     ${CMAKE_C_FLAGS}|${CMAKE_C_FLAGS_DEBUG}|${CMAKE_C_FLAGS_RELEASE}|
-    ${CMAKE_C_FLAGS_RELWITHDEBINFO}|${CMAKE_BUILD_TYPE}")
+    ${CMAKE_C_FLAGS_RELWITHDEBINFO}|${CMAKE_BUILD_TYPE}|
+    ${CRD_ENABLE_SANITIZERS}|${CRD_RESEARCH_PROFILE}|${CRD_WARNINGS_AS_ERRORS}")
 file(GLOB_RECURSE json_engine_sources CONFIGURE_DEPENDS
         "${PROJECT_SOURCE_DIR}/native/src/*.c"
         "${PROJECT_SOURCE_DIR}/native/src/*.h"
         "${PROJECT_SOURCE_DIR}/native/cli/json/*.c"
         "${PROJECT_SOURCE_DIR}/native/cli/json/*.h"
         "${PROJECT_SOURCE_DIR}/native/include/*.h")
+# GLOB CONFIGURE_DEPENDS detects additions/removals, not content edits.
+# Reconfigure on source changes so an incremental rebuild cannot retain a
+# stale replay identity. The identity is not a hash of the installed binary.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${json_engine_sources})
 list(SORT json_engine_sources)
 foreach (path IN LISTS json_engine_sources)
     file(SHA256 "${path}" file_fingerprint)

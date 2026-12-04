@@ -31,10 +31,10 @@ GitHub Markdown is the canonical documentation source for the **3.1.4 native C11
 | | [Monte Carlo experiments](reference/monte-carlo.md) |
 | | [Sporting policy (3.2.0 development)](reference/sporting-policy.md) |
 
-## Planned 3.2.0 integration
+## 3.2.0 integration and verification
 
 - [Sporting-policy contract](reference/sporting-policy.md)
-- [JSON CLI 2.0 design](integration/json-cli-v2.md)
+- [JSON CLI 2.0 contract](integration/json-cli-v2.md)
 - [Provider evidence and verification plan](research/provider-compatibility.md)
 - [Head-to-head algorithm and performance pilot](research/head-to-head-experiment.md)
 

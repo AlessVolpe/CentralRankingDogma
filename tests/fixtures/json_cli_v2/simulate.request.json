@@ -1,0 +1,94 @@
+{
+  "schema_version": "2.0",
+  "request_id": "example-001",
+  "competition": {
+    "teams": [
+      {
+        "uuid": "00000000-0000-0000-0000-000000000001",
+        "name": "Home team"
+      },
+      {
+        "uuid": "00000000-0000-0000-0000-000000000002",
+        "name": "Away team"
+      }
+    ],
+    "rounds": [
+      {
+        "serie_a_matchday": 1,
+        "fixtures": [
+          {
+            "home_uuid": "00000000-0000-0000-0000-000000000001",
+            "away_uuid": "00000000-0000-0000-0000-000000000002"
+          }
+        ]
+      }
+    ],
+    "scores": [
+      {
+        "team_uuid": "00000000-0000-0000-0000-000000000001",
+        "serie_a_matchday": 1,
+        "points_tenths": 665,
+        "status": "FINAL"
+      },
+      {
+        "team_uuid": "00000000-0000-0000-0000-000000000002",
+        "serie_a_matchday": 1,
+        "points_tenths": 590,
+        "status": "FINAL"
+      }
+    ]
+  },
+  "operation": "simulate",
+  "scope": "FULL_SEASON",
+  "generator": {
+    "method": "recombine",
+    "sampling_mode": "independent",
+    "seed": 5489
+  },
+  "requested_samples": 3,
+  "max_generation_attempts": 3,
+  "statistics": "both",
+  "ranking_backend": "heapsort",
+  "track_uniqueness": true,
+  "unique_only": false,
+  "uniqueness_memory_limit_bytes": 1048576,
+  "progress_every_attempts": 1,
+  "emit_progress": true,
+  "rules": {
+    "goal_thresholds_tenths": [
+      650,
+      690,
+      730,
+      770,
+      810,
+      850,
+      890,
+      930
+    ],
+    "post_eighth_step_tenths": 40,
+    "limit_victory_enabled": false,
+    "limit_victory_max_gap_tenths": 0,
+    "limit_victory_include_subthreshold": false,
+    "limit_draw_enabled": false,
+    "limit_draw_min_gap_tenths": 0,
+    "limit_draw_include_subthreshold": false,
+    "home_advantage_enabled": true,
+    "home_advantage_tenths": 20,
+    "home_advantage_exclude_final_cycle": false
+  },
+  "sporting_policy": {
+    "championship_points": {
+      "win": 0,
+      "draw": 1,
+      "loss": 3
+    },
+    "ranking_criteria": [
+      "championship_points",
+      "head_to_head",
+      "fantasy_total",
+      "goals_against"
+    ],
+    "head_to_head_scope": "completed_season_only",
+    "fantasy_total_basis": "home_adjusted"
+  }
+}

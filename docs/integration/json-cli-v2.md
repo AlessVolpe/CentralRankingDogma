@@ -1,23 +1,36 @@
 # Central Ranking Dogma JSON CLI 2.0: sporting-policy contract
 
-**Status:** accepted design, not implemented. Target native release 3.2.0.
-The installed 3.1.4 executable only accepts wire `1.0`.
+**Status:** implemented in 3.2.0 development PR 6. The published v3.1.4
+release accepts only wire `1.0`; development builds implement both versions.
+No new package release is implied by implementation acceptance.
 
 ## Version selection and compatibility
 
-The same `crd-json` executable will dispatch by the explicit root
+The same `crd-json` executable dispatches by the explicit root
 `schema_version` string (`"1.0"` or `"2.0"`). There is no auto-upgrade or
-implicit fallback. Preserve [wire 1.0](json-cli-v1.md), its three schema
-files, accepted fields, defaults, match validation and response semantics.
+implicit fallback. [Wire 1.0](json-cli-v1.md), its three schema files,
+accepted fields, defaults, match validation and response semantics are retained.
 Native package version and wire version are independent; `--version` remains
 package version output. Clients must pin and verify executable identity and
 select an explicitly supported wire version. Do not retry an unsupported
-policy as a v1 request.
+policy as a v1 request. The compiled `engine.id` includes source content,
+compiler/configuration and selected build options. CMake reconfigures on
+native source/header content changes, so an incremental edit refreshes the
+identity. This is a conservative replay guard, not a cryptographic digest
+of the installed binary; record and verify the actual artifact separately.
 
-PR 6 will add separate `schemas/crd-cli-v2-request.schema.json`,
-`schemas/crd-cli-v2-response.schema.json` and
-`schemas/crd-cli-v2-progress.schema.json`, with Draft 2020-12 schemas and
-fixtures under `tests/fixtures/json_cli_v2/`. These are planned paths.
+The separate Draft 2020-12 contracts and illustrative fixtures are:
+
+- [Request schema](../../schemas/crd-cli-v2-request.schema.json)
+- [Response schema](../../schemas/crd-cli-v2-response.schema.json)
+- [Progress schema](../../schemas/crd-cli-v2-progress.schema.json)
+- [Example resolution request](../../tests/fixtures/json_cli_v2/resolve-original.request.json)
+- [Example simulation response](../../tests/fixtures/json_cli_v2/simulate.response.json)
+
+The examples use illustrative build identity; a generated replay recipe must
+be obtained from the executable actually used. The policy-independent replay
+recipe has no wire-version field and can be reused across v1 and v2 on the
+same build and source snapshot.
 Unknown and duplicate properties remain rejected at every object boundary;
 semantic cross-field validation remains native. Keep the existing transport,
 UTF-8, strict integer, output, timeout/cancellation and trusted observation-file
@@ -60,7 +73,11 @@ Both `head_to_head_scope` (`resolved_rounds` or `completed_season_only`) and
 strings, even if the corresponding criterion is absent. No unknown/nullable policy, duplicate criterion, partial object, preset name,
 implicit default, extra property or arbitrary direction field is accepted.
 The schema can enforce basic shape, range, uniqueness and mandatory criterion;
-native code checks the full semantic contract and arithmetic.
+native code checks the full semantic contract and arithmetic. JSON Schema
+integer typing alone does not distinguish an integer token from a mathematically
+integral decimal such as `1.0`; the native transport rejects decimal/exponent
+tokens for all integer fields. Duplicate JSON members also require parser
+validation.
 
 ## Operations and responses
 
@@ -73,9 +90,12 @@ native code checks the full semantic contract and arithmetic.
 
 A successful v2 `validate`, `resolve` or `simulate` result adds required
 `effective_rules` and `effective_sporting_policy` objects, with the same
-complete field shapes as the input. V2 resolution and simulation baseline
-standings also expose the two explicit fantasy totals described below. They are the effective configured values before per-round
-home advantage exclusion, not a list of per-fixture adjustments. `validate`
+complete field shapes as the input. These objects are the complete configured
+values before per-round home advantage exclusion, not a list of per-fixture
+adjustments. The adapter copies the fully validated explicit JSON values
+because the native API performs no normalization or default substitution on
+this path. V2 resolution and simulation baseline standings also expose the
+two explicit cumulative totals described below, after applicable bonuses. `validate`
 checks the snapshot and configuration validity, not successful arithmetic for
 every future calendar. `simulation_ready` retains its score-completeness
 meaning, not a promise of generation or resolution feasibility.
@@ -94,15 +114,24 @@ ranks and UUID order remains presentation only.
 Basic and advanced views, nullable zero-sample estimates, partial-completion
 statuses, per-team rank frequencies and statistical denominators retain v1
 semantics. The v1 CSV format and intrinsic total semantics remain unchanged.
-PR 5 implements native policy-aware observation CSV with appended
-`intrinsic_fantasy_total_tenths` and `home_adjusted_fantasy_total_tenths`;
-`fantasy_points_tenths` is the selected ranking total. The policy-aware
-native summary has a `policy_aware` marker. PR 6 must explicitly specify and
-test the v2 transport representation using the native policy-aware batch API
-and preserve the existing wire 1.0 CSV shape. Bind the CSV to the complete effective configuration in
-application provenance; never interpret an adjusted column as intrinsic. Do not echo
-rules/policy in v1 results or add them to the policy-independent generated
-calendar replay recipe. For new research, the application must record the
+V2 `simulate` invokes `monte_carlo_run_with_policy`. The optional trusted
+`--observations-file PATH` writes native policy-aware observation CSV with
+this header (one row per team per accepted draw):
+
+```text
+sample,attempt,evaluated_directed_fingerprint,team_uuid,sporting_rank,championship_points,fantasy_points_tenths,goal_difference,goals_for,goals_against,intrinsic_fantasy_total_tenths,home_adjusted_fantasy_total_tenths
+```
+
+`fantasy_points_tenths` is the selected ranking total. The native summary CSV
+(which the CLI does not export) has a `policy_aware` marker. V1 retains its
+existing CSV shape, without the two appended fields, and intrinsic semantics.
+Both protocols stage observations next to the destination and publish only
+after successful batch execution and response serialization. The legacy
+3.1.2 research analyzer rejects the policy-aware format; it must not pool
+these files before policy-aware provenance support is established. Bind the
+CSV to the complete effective configuration in application provenance; never
+interpret an adjusted column as intrinsic. Rules/policy are absent in v1
+results and in the policy-independent generated calendar replay recipe. For new research, the application must record the
 wire version, native version and build identity, source snapshot identity,
 complete effective rules/policy, scope, generator configuration, sample
 ordinal or batch options and result identity together; a seed alone is not
@@ -114,9 +143,14 @@ continues to fail instead of silently replaying against a different build.
 
 For a syntactically parsed root with recognized version, use that version in
 success/error envelopes and, for v2, progress records. Before a version can
-be recognized (invalid JSON, absent or unsupported version), emit the existing
-v1 error envelope as the bootstrap format; no request is executed. Consumers
-must accept this fallback only for pre-dispatch failure, never for a v2 success.
+be recognized (invalid JSON, absent or unsupported version, input size or early I/O/resource
+failure), emit the existing v1 error envelope as the bootstrap format; no
+request is executed. Consumers must accept this fallback only for pre-dispatch
+failure, never for a v2 success. A pre-v2 executable may return a v1
+`INVALID_SCHEMA_VERSION` error for a v2 request; this is a failure, not an
+invitation to retry with v1. The independent Python example checks version,
+request identity, effective configuration, selected totals and progress; it
+is not a production schema-validation or resource-isolation boundary.
 Reuse v1 exit codes and error vocabulary: malformed/missing/invalid policy or
 rules map to `INVALID_REQUEST` (exit 2, field JSON Pointer when available),
 unsupported version to `INVALID_SCHEMA_VERSION`, unrepresentable sporting
@@ -124,8 +158,16 @@ arithmetic to `LIMIT_EXCEEDED` (exit 2), invalid snapshot to `INVALID_SNAPSHOT`,
 replay mismatch to `REPLAY_MISMATCH`. Preserve existing resource and I/O error
 mapping. No partial success or finalized observation CSV on real arithmetic
 failure. The v2 progress schema uses `schema_version: "2.0"` with the same
-monotonic progress counters and request identity as v1. No progress from a
-rejected request.
+monotonic progress counters and request identity as v1. A request rejected
+before execution emits no progress. If a valid batch fails after some draws
+(e.g. adjusted-total overflow), earlier progress may already be visible.
+It is not a successful result or a valid partial dataset; the final error
+envelope is authoritative and staged observations are discarded.
+
+With current CLI dimension bounds, v2 native `-EOVERFLOW` from sporting
+resolution or simulation maps to `LIMIT_EXCEEDED`; `-ENOMEM` remains
+`RESOURCE_EXHAUSTED`. Snapshot aggregate overflow is also `LIMIT_EXCEEDED`
+in v2. V1 retains its historical mappings.
 
 ## FDS boundary
 
@@ -156,11 +198,30 @@ native wire domain.
 
 ## Acceptance
 
-PR 6 must verify strict v1 compatibility, positive and negative v2 schema
-examples, actual executable dispatch, per-operation configuration rules,
-versioned errors and progress, configuration echo, legacy/default equivalence,
-independent consumers, overflow, replay and bounded I/O. Include both total
-bases and scope enums, missing/invalid enum values, complete/prefix gating,
-selected-total consistency, adjusted-total overflow and versioned CSV semantics. Tests must distinguish
-schema validity, native validity, runnable calendars and provider compatibility.
-No new schema or executable capability is claimed in PR 1.
+The [v2 native contract](../../tests/integration/test_json_cli_v2_native.py)
+exercises dispatch, required configuration, both total bases and activation
+modes, exact ranking cases, generated replay, legacy/default equivalence,
+versioned errors and progress, CSV replay and independently recomputed batch
+statistics, zero-sample and partial completion, late overflow and resource
+bounds. It runs through CTest with a real executable, with schema checks
+when `jsonschema` is available. Linux Release verification and the automatic
+Linux release gate install the pinned validator before configuring CMake.
+The [schema contract](../../tests/contracts/test_json_contract.py)
+checks both versions, positive and negative examples and schema/native
+validation distinctions. The [installed consumer tests](../../tests/integration/test_installed_json_consumer.py)
+verify version-aware subprocess handling and reject inconsistent mocked
+responses.
+
+The optional [legacy differential runner](../../tests/integration/compare_json_v1.py)
+compares real pre-v2 and v2-capable executables on the same host:
+
+```sh
+python tests/integration/compare_json_v1.py /path/to/old/crd-json /path/to/new/crd-json
+```
+
+It retains all legacy sporting values and error/status information, excludes
+only build-specific identity fields, compares same-build replays and compares
+observation CSV bytes. See the [milestone evidence](../milestones/3.2.0.md).
+Tests distinguish schema validity, native validity, runnable calendars and
+provider compatibility. Successful transport verification is not independent
+provider evidence.
