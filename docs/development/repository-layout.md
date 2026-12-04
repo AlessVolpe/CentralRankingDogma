@@ -14,7 +14,7 @@ installed include paths and the exported CMake target remain stable.
 | `native/src/containers/` | Hashmap and BOSTree implementations | Preserve invariants and failure handling |
 | `native/src/ranking/` | Generic `ranking_t` and ranking keys | Maintain scalar and custom-key contracts |
 | `native/src/random/` | Deterministic MT19937 implementation | Preserve reference vectors and seed semantics |
-| `native/src/domain/` | Teams, competition snapshots and standings | Keep validation and snapshot ownership explicit |
+| `native/src/domain/` | Teams, competition snapshots, sporting policy and standings | Keep validation and snapshot/configuration ownership explicit |
 | `native/src/calendar/` | Calendar construction, shuffling and recombination | Preserve directed fixture counts and sampling limits |
 | `native/src/resolution/` | Match scoring and season resolution | Keep the original schedule as an independent baseline |
 | `native/src/simulation/` | Monte Carlo orchestration and aggregates | Preserve cancellation, deduplication and CSV contracts |

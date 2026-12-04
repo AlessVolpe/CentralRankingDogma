@@ -125,7 +125,7 @@ int main(void) {
     r.home_advantage_tenths = UINT32_MAX;
     CHECK(match_effective_home_score(&r, UINT32_MAX, &effective) == 0 && effective == UINT32_MAX);
 
-    /* Exhaustive ordinary grid: identical output for every legacy-valid rule. */
+    /* Fixed ordinary score grid: agreement for eight modifier configurations. */
     CHECK(match_rules_default(&r) == 0);
     for (unsigned flags = 0U; flags < 8U; ++flags) {
         r.home_advantage_enabled = (flags & 1U) != 0U;

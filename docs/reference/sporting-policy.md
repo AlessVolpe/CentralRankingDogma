@@ -2,7 +2,9 @@
 
 ## Abstract
 
-**Status:** accepted design for milestone 3.2.0, not implemented in 3.1.4.
+**Status:** PR 2 implements policy validation, configurable match thresholds
+and configurable point accumulation. Policy-aware season ranking, batch
+execution and wire 2.0 remain planned; the released 3.1.4 package is unchanged.
 This contract separates match scoring, championship accumulation, sporting
 order and presentation. It defines a general deterministic research policy;
 provider equivalence is a separate evidence question. See the
@@ -208,7 +210,7 @@ benchmarks. These are design bounds, not measured 3.2.0 performance results.
 
 ## 6. Public C11 interface and ownership
 
-Planned additive declarations in `sporting_policy.h` (not installed yet):
+PR 2 provides these declarations in [`sporting_policy.h`](../../native/include/sporting_policy.h):
 
 ```c
 typedef enum sporting_criterion {
@@ -256,7 +258,8 @@ inactive. No automatic detection of a provider profile is required.
 
 Use the existing public `match_rules_t` layout. New entry points accept a
 positive first threshold; existing functions retain their 660 restriction.
-The following signatures are design targets for their implementation PRs:
+The following scoring and standings functions are implemented in PR 2;
+the season and Monte Carlo signatures remain design targets:
 
 ```c
 int match_rules_uniform_from(uint32_t first_tenths, uint32_t step_tenths,
@@ -265,6 +268,8 @@ int match_rules_validate_configurable(const match_rules_t *rules);
 int match_resolve_scores_configurable(const match_rules_t *rules,
                                       uint32_t hs, uint32_t as,
                                       match_result_t *out);
+int match_effective_home_score(const match_rules_t *rules,
+                               uint32_t intrinsic_home_tenths, uint32_t *out);
 int standings_create_with_points(const competition_t *competition,
                                  const championship_points_t *points,
                                  standings_t **out);
@@ -284,7 +289,11 @@ int monte_carlo_run_with_policy(const competition_t *competition,
                                 monte_carlo_result_t **out);
 ```
 
-PR 2 introduces match and points primitives; PR 3 supplies policy-aware
+The effective-home helper uses the same checked arithmetic as the match
+resolver. Its caller supplies round-effective rules, with cycle exclusions
+already applied. The legacy uniform constructor retains its historical
+`-EINVAL` result for arithmetic overflow; the new constructor reports
+`-EOVERFLOW`. PR 3 supplies policy-aware
 fantasy totals and ranking. Preserve the existing `match_result_t` raw score
 fields and the intrinsic `season_rank_entry_t.fantasy_total_tenths` field.
 New policy-aware results expose both totals through an additive accessor (exact
@@ -323,8 +332,13 @@ UUID invariance of sporting ranks, both ranking backends and Monte Carlo
 statistics with arbitrary awards. Preserve existing legacy C, JSON, installed
 consumer, fault injection, sanitizer, research and benchmark checks.
 Independent synthetic expectations and the provider evidence plan are in the
-[provider record](../research/provider-compatibility.md). No new runtime tests
-are asserted in this contract-only PR.
+[provider record](../research/provider-compatibility.md). PR 2 adds
+[sporting-policy validation](../../tests/contracts/test_sporting_policy.c),
+[configurable match scoring](../../tests/contracts/test_configurable_match.c)
+and [configurable standings rollback](../../tests/adversarial/test_configurable_standings.c)
+contracts. These exercise the implemented primitives, not season ranking
+or provider equivalence. See the [milestone record](../milestones/3.2.0.md)
+for scoped execution evidence.
 
 ## 8. Limitations
 
