@@ -19,6 +19,7 @@
 #include "mtwister.h"
 #include "ranking.h"
 #include "season_resolution.h"
+#include "sporting_policy.h"
 #include "standings.h"
 #include "team.h"
 

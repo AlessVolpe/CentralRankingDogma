@@ -111,6 +111,7 @@ add_library(crd_fault_test STATIC
     ${PROJECT_SOURCE_DIR}/native/src/ranking/ranking.c
     ${PROJECT_SOURCE_DIR}/native/src/domain/team.c
     ${PROJECT_SOURCE_DIR}/native/src/domain/competition.c
+    ${PROJECT_SOURCE_DIR}/native/src/domain/sporting_policy.c
     ${PROJECT_SOURCE_DIR}/native/src/domain/standings.c
     ${PROJECT_SOURCE_DIR}/native/src/calendar/calendar.c
     ${PROJECT_SOURCE_DIR}/native/src/calendar/calendar_shuffle.c
@@ -243,7 +244,7 @@ add_test(NAME ranking_batch_example COMMAND crd_ranking_batch)
 # Standalone ISO C11 translation units for installed public headers.
 # In contrast to a combined include test, this also catches missing headers.
 foreach (header IN ITEMS
-        central_ranking_dogma bostree commons hashmap_base hashmap_typed mtwister team competition standings calendar ranking match season_resolution monte_carlo)
+        central_ranking_dogma bostree commons hashmap_base hashmap_typed mtwister team competition standings sporting_policy calendar ranking match season_resolution monte_carlo)
     add_library(header_c11_${header} OBJECT contracts/test_public_header_c11.c)
     target_include_directories(header_c11_${header} PRIVATE ${PROJECT_SOURCE_DIR}/native/include)
     target_compile_definitions(header_c11_${header} PRIVATE
@@ -293,6 +294,12 @@ target_link_libraries(test_standings PRIVATE CentralRankingDogma::central_rankin
 crd_apply_dev_options(test_standings)
 set_target_properties(test_standings PROPERTIES C_EXTENSIONS OFF)
 add_test(NAME standings_contract COMMAND test_standings)
+
+add_executable(test_sporting_policy contracts/test_sporting_policy.c)
+target_link_libraries(test_sporting_policy PRIVATE CentralRankingDogma::central_ranking_dogma)
+crd_apply_dev_options(test_sporting_policy)
+set_target_properties(test_sporting_policy PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME sporting_policy_contract COMMAND test_sporting_policy)
 
 # White-box overflow plus deterministic allocation-failure rollback.
 add_executable(test_standings_failures adversarial/test_standings_failures.c)

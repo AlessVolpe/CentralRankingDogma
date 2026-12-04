@@ -17,6 +17,7 @@ add_library(crd_domain_obj OBJECT
         src/domain/team.c
         src/domain/competition.c
         src/domain/standings.c
+        src/domain/sporting_policy.c
         src/calendar/calendar.c
         src/calendar/calendar_shuffle.c
         src/calendar/calendar_recombine.c
