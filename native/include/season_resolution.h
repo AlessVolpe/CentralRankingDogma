@@ -79,10 +79,11 @@ int season_resolve_with_options(const competition_t *competition,
                                 const season_resolution_options_t *options,
                                 season_resolution_t **out);
 /* Explicit policy and configurable match thresholds. Both fantasy totals
- * are checked uint32_t sums, even if not selected for ranking. In milestone
- * 3.2.0 PR 3 only scalar criteria are executable: any head-to-head criterion
- * returns -ENOTSUP (including an inactive one). Invalid policies return
- * -EINVAL. Borrowed inputs; result owns its data; *out=NULL on failure. */
+ * are checked uint32_t sums, even if not selected for ranking. Head-to-head
+ * uses the group tied after preceding criteria and raw configured awards,
+ * once only. Completed-season-only scope skips it until all scheduled rounds
+ * are resolved. Invalid policies return -EINVAL. Borrowed inputs; result
+ * owns its data; *out=NULL on failure. */
 int season_resolve_with_policy(const competition_t *competition,
                                const calendar_t *selected_calendar,
                                const match_rules_t *rules,

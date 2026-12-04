@@ -2,7 +2,7 @@
 
 ## Abstract
 
-Milestone 3.1.0 resolves one original or validated alternative calendar using immutable matchday-indexed fantasy performances. It publishes independently owned fixture results, championship standings and ranked positions, while preserving per-team fantasy totals under opponent permutations. The two supported scopes are a maximal finalized prefix and a fully finalized season. Legacy ranked outputs use points, scope-local intrinsic fantasy totals and goal difference. Milestone 3.2.0 PR 3 adds explicit configurable awards, match thresholds, ordered scalar criteria and dual fantasy totals. All paths use shared sporting positions for complete ties.
+Milestone 3.1.0 resolves one original or validated alternative calendar using immutable matchday-indexed fantasy performances. It publishes independently owned fixture results, championship standings and ranked positions, while preserving per-team fantasy totals under opponent permutations. The two supported scopes are a maximal finalized prefix and a fully finalized season. Legacy ranked outputs use points, scope-local intrinsic fantasy totals and goal difference. Milestone 3.2.0 PRs 3–4 add explicit configurable awards, match thresholds, all six ordered criteria and dual fantasy totals. All paths use shared sporting positions for complete ties.
 
 ## 1. Introduction and scientific motivation
 
@@ -26,7 +26,7 @@ The legacy sporting ordering key is lexicographic, descending:
 K_i=(P_i,F_i(k),\mathrm{GD}_i).
 ```
 
-The scalar-policy path constructs a lexicographic key in the declared criterion order: championship points, selected fantasy total, goal difference, goals for or goals against (ascending), each used at most once. Championship points are mandatory but need not be first. The adjusted fantasy total sums each intrinsic score plus its applicable home bonus; final-cycle exclusion uses the entire scheduled round count, not the evaluated prefix. See [sporting policy](sporting-policy.md) for the exact formulas. Teams with identical effective sporting keys share their **sporting rank**; UUID order is used only for a deterministic display order. The numeric rank convention uses standard competition positions (`1, 1, 3`), not dense ranks.
+The policy-aware path constructs a lexicographic key in the declared criterion order: championship points, selected fantasy total, goal difference, goals for, goals against (ascending) or head-to-head, each used at most once. Head-to-head uses raw configured awards within the group still tied after preceding criteria, once only; `completed_season_only` skips it until the entire supplied schedule is finalized. Championship points are mandatory but need not be first. The adjusted fantasy total sums each intrinsic score plus its applicable home bonus; final-cycle exclusion uses the entire scheduled round count, not the evaluated prefix. See [sporting policy](sporting-policy.md) for the exact formulas. Teams with identical effective sporting keys share their **sporting rank**; UUID order is used only for a deterministic display order. The numeric rank convention uses standard competition positions (`1, 1, 3`), not dense ranks.
 
 ## 3. Algorithm and design
 
@@ -52,8 +52,14 @@ position. The resolver constructs one immutable vector of six `int64_t`
 values per team; unused slots are zero and goals against is negated after
 widening. Both heapsort and AVL use the same policy keys and compare them
 lexicographically. Legacy calls retain the original compact AVL key and
-intrinsic-only accumulation path. No head-to-head policy is executable in
-PR 3: return `-ENOTSUP` even if that criterion would be inactive.
+intrinsic-only accumulation path. For active head-to-head, PR 4 first fills
+only the preceding scalar slots, sorts by that prefix using heapsort, assigns
+a frozen group label per team, restores the team-index order, and traverses
+resolved fixtures once to fill the head-to-head slot. Remaining scalar slots
+are then filled. The selected backend sorts completed keys. With head-to-head
+first, overall points provide the identical value directly; all-singleton
+prefixes skip fixture accumulation. An inactive slot remains zero for every
+team. See the [formal model and proof](sporting-policy.md#4-invariants-and-correctness).
 
 ## 4. Invariants and correctness
 
@@ -65,7 +71,7 @@ PR 3: return `-ENOTSUP` even if that criterion would be inactive.
 \sum_{i\in V}\mathrm{GF}_i=\sum_{i\in V}\mathrm{GA}_i.
 ```
 
-**Ranking independence.** Because UUIDs are sorted by binary value in `competition_t`, the original team index supplies a stable presentation-only tie key. A pair tied on every selected sporting criterion shares the same rank. Lexicographic comparison of fixed-width signed vectors is transitive, and negating widened goals against implements ascending order without overflow. Subsequent positions skip the occupied slots in standard competition ranking.
+**Ranking independence.** Because UUIDs are sorted by binary value in `competition_t`, the original team index supplies a stable presentation-only tie key. A pair tied on every selected sporting criterion shares the same rank. Lexicographic comparison of completed fixed-width signed vectors is transitive, and negating widened goals against implements ascending order without overflow. Frozen prefix equality defines mini-table membership independently of UUID and suffix criteria; mini-table values use only resolved, final corrected match outcomes and configured awards. Subsequent positions skip the occupied slots in standard competition ranking.
 
 **Transaction boundary.** Every intermediate allocation and arithmetic check occurs before `*out` is assigned. On `-ENOMEM`, `-EOVERFLOW`, `-EINVAL`, `-ENOTSUP` or `-EAGAIN`, all privately constructed records are destroyed and no partial season result is published. The implementation does not mutate its source objects or generator RNG state.
 
@@ -75,7 +81,7 @@ For $N$ teams and $k$ resolved rounds, fixture processing, copying and the fixed
 
 The alternative backend inserts $N$ keys in $O(N\log N)$ tree work, with
 expected hashmap lookup and additional key copies and tree storage. The cost
-of allocation and cache locality was studied for the legacy workload in [3.1.2](../research/results-3.1.2.md); PR 3 adds $O(N)$ adjusted totals and temporary scalar keys, with no new asymptotic sorting cost. Policy-specific performance remains to be measured.
+of allocation and cache locality was studied for the legacy workload in [3.1.2](../research/results-3.1.2.md). PRs 3–4 add $O(N)$ adjusted totals and temporary keys/group labels. Active non-first head-to-head adds a common $O(N\log N)$ prefix sort, $O(N)$ labeling/restoration and at most one $O(kN)$ fixture scan, without changing the stated resolution bound. See the [controlled pilot](../research/head-to-head-experiment.md) for scoped measurements including this preprocessing.
 
 ## 6. Public C11 interface and ownership
 
@@ -113,12 +119,21 @@ calculated by counting strictly better teams and equal lower-UUID teams.
 Additional cases cover original and generated schedules, reversed orientation,
 partial final cycles, pending gaps, empty prefixes and owned results.
 The [policy failure contract](../../tests/adversarial/test_policy_resolution_failures.c)
-checks allocation rollback, unsupported/invalid policies, both total domains,
-point and goal overflow, and exact comparison at the uint32 boundary.
+checks allocation rollback, invalid policies, both total domains, point and
+goal overflow, and exact comparison at the uint32 boundary. PR 4 extends it
+to the active mini-table allocation path and the inactive completion gate.
+The [head-to-head contract](../../tests/contracts/test_head_to_head.c) checks
+exact Cases A–C and a corrected-outcome fixture, and independently refines
+an explicit pairwise relation without production keys, sorting or group maps.
+It enumerates all 1,370 policies containing head-to-head and championship
+points, with four award sets, both total bases and both production backends;
+additional generated calendars and pending/empty prefix tests exercise both
+activation scopes. The independent [benchmark smoke](../../benchmarks/head_to_head_compare.c)
+checks closed-form ranks before measuring performance.
 
 ## 8. Limitations
 
-The one-shot resolver does not generate Monte Carlo samples, prove a distribution of calendar outcomes, rank incomplete goal-statistics collections or select arbitrary nonconsecutive round subsets. The intrinsic and adjusted totals include **only** resolved rounds, not any separately finalized scores occurring after a gap. All results assume opponent-independent historical fantasy performances, which is a counterfactual modeling assumption rather than an empirical causal claim. Head-to-head execution, policy-aware Monte Carlo and wire 2.0 remain subsequent PRs. Provider equivalence is not inferred from scalar tests.
+The one-shot resolver does not generate Monte Carlo samples, prove a distribution of calendar outcomes, rank incomplete goal-statistics collections or select arbitrary nonconsecutive round subsets. The intrinsic and adjusted totals include **only** resolved rounds, not any separately finalized scores occurring after a gap. All results assume opponent-independent historical fantasy performances, which is a counterfactual modeling assumption rather than an empirical causal claim. Policy-aware Monte Carlo and wire 2.0 remain subsequent PRs. Provider equivalence is not inferred from synthetic native tests.
 
 ## References
 

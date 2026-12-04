@@ -12,6 +12,21 @@ runtime dependency. Research scripts require pinned Python dependencies in
 [`requirements.txt`](requirements.txt). The optional benchmark C targets require
 `CRD_BUILD_BENCHMARKS=ON`.
 
+## Milestone 3.2.0 head-to-head pilot
+
+The [controlled mini-table experiment](../docs/research/head-to-head-experiment.md)
+adds a deterministic, paired comparison of legacy, scalar and head-to-head
+resolution with both final ranking backends and three tie regimes. The
+optional `crd-head-to-head-compare` target supports 2–128 even teams for C API
+stress workloads; this is distinct from the 3.1.2 runner's size limits.
+Frozen [ordinary and profiled observations](results/3.2.0/) and their
+source hashes are recorded separately from 3.1.2 evidence. The
+[`summarize_head_to_head.py`](tools/summarize_head_to_head.py) tool is
+standard-library-only and computes paired ratios without treating inner
+iterations as independent observations. CI checks correctness and schema
+consistency, not timing thresholds. See the experiment for reproduction
+commands, assumptions and limitations.
+
 ## Data provenance and privacy
 
 1. **Synthetic**: `crd-season-experiment 8|10|12 ...` generates fixed,

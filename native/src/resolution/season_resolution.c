@@ -38,7 +38,7 @@ void season_resolution_destroy(season_resolution_t *r) {
     free(r);
 }
 
-/* Keys are immutable and indexed by UUID-sorted team index. A fixed-length
+/* Completed keys are immutable and indexed by UUID-sorted team index. A fixed-length
  * lexicographic vector avoids arithmetic packing and comparator cycles.
  * Unused slots are zero; goals against is negated in int64_t. */
 typedef struct scalar_order_key {
@@ -61,33 +61,35 @@ static uint32_t ranking_fantasy_total(const season_resolution_t *r,
            r->adjusted_totals[entry->team_index] : entry->fantasy_total_tenths;
 }
 
-static int scalar_key_create(const season_resolution_t *r,
+static int scalar_key_fill(const season_resolution_t *r,
                              const season_rank_entry_t *entry,
                              const sporting_policy_t *policy,
-                             scalar_order_key_t *out) {
-    scalar_order_key_t key = {{0}};
-    for (size_t i = 0U; i < policy->criterion_count; ++i) {
+                             size_t begin, size_t end,
+                             scalar_order_key_t *key) {
+    for (size_t i = begin; i < end; ++i) {
         switch (policy->criteria[i]) {
             case SPORTING_CHAMPIONSHIP_POINTS:
-                key.values[i] = entry->standings.championship_points;
+                key->values[i] = entry->standings.championship_points;
                 break;
             case SPORTING_FANTASY_TOTAL:
-                key.values[i] = ranking_fantasy_total(r, entry);
+                key->values[i] = ranking_fantasy_total(r, entry);
                 break;
             case SPORTING_GOAL_DIFFERENCE:
-                key.values[i] = entry->goal_difference;
+                key->values[i] = entry->goal_difference;
                 break;
             case SPORTING_GOALS_FOR:
-                key.values[i] = entry->goal_stats.goals_for;
+                key->values[i] = entry->goal_stats.goals_for;
                 break;
             case SPORTING_GOALS_AGAINST:
-                key.values[i] = -(int64_t)entry->goal_stats.goals_against;
+                key->values[i] = -(int64_t)entry->goal_stats.goals_against;
+                break;
+            case SPORTING_HEAD_TO_HEAD:
+                /* A separate stage fills this slot when active. */
                 break;
             default:
-                return -ENOTSUP; /* validated scalar-only contract */
+                return -EINVAL; /* defensive: policy already validated */
         }
     }
-    *out = key;
     return 0;
 }
 
@@ -150,6 +152,92 @@ static void sort_ranks(season_rank_entry_t *r, size_t n,
         swap_ranks(&r[0], &r[end - 1U]);
         sift_down(r, 0U, end - 1U, keys);
     }
+}
+
+/* Restore the UUID-indexed layout after prefix sorting. Each swap places
+ * at least one entry in its final slot; no extra permutation storage. */
+static void restore_team_order(season_rank_entry_t *ranks, size_t n) {
+    for (size_t i = 0U; i < n; ++i) {
+        while (ranks[i].team_index != i)
+            swap_ranks(&ranks[i], &ranks[ranks[i].team_index]);
+    }
+}
+
+/* Prefix equality defines the groups once, before the head-to-head slot
+ * changes. Suffix values are still zero. The same preprocessing is used
+ * by both final sorting backends. */
+static int fill_head_to_head(season_resolution_t *r,
+                             const sporting_policy_t *policy,
+                             size_t slot, scalar_order_key_t *keys) {
+    const size_t n = r->team_count;
+    if (slot == 0U) {
+        /* All resolved encounters are internal to the entire team set. */
+        for (size_t i = 0U; i < n; ++i)
+            keys[i].values[slot] = r->ranks[i].standings.championship_points;
+        return 0;
+    }
+    uint32_t *groups = leaderboard_alloc_malloc(n * sizeof(*groups));
+    if (groups == NULL) return -ENOMEM;
+    sort_ranks(r->ranks, n, keys);
+    uint32_t group = 0U;
+    for (size_t i = 0U; i < n; ++i) {
+        if (i != 0U && sporting_cmp(&r->ranks[i - 1U], &r->ranks[i], keys) != 0)
+            ++group;
+        groups[r->ranks[i].team_index] = group;
+    }
+    restore_team_order(r->ranks, n);
+    /* If every prefix group is a singleton, no fixture is internal. */
+    if ((size_t)group == n - 1U) {
+        free(groups);
+        return 0;
+    }
+    int status = 0;
+    for (size_t i = 0U; i < r->fixture_count; ++i) {
+        const season_fixture_result_t *m = &r->fixtures[i];
+        const team_index_t h = m->fixture.home, a = m->fixture.away;
+        if (groups[h] != groups[a]) continue;
+        const uint32_t hg = m->result.home_goals, ag = m->result.away_goals;
+        const championship_points_t *p = &policy->points;
+        const uint32_t hp = hg > ag ? p->win : hg < ag ? p->loss : p->draw;
+        const uint32_t ap = hg < ag ? p->win : hg > ag ? p->loss : p->draw;
+        /* Nonnegative awards bound each subtotal by overall points.
+         * Retain a defensive check independent of that invariant. */
+        if (keys[h].values[slot] > (int64_t)UINT32_MAX - hp ||
+            keys[a].values[slot] > (int64_t)UINT32_MAX - ap) {
+            status = -EOVERFLOW;
+            break;
+        }
+        keys[h].values[slot] += hp;
+        keys[a].values[slot] += ap;
+    }
+    free(groups);
+    return status;
+}
+
+static int create_policy_keys(season_resolution_t *r,
+                              const sporting_policy_t *policy,
+                              bool complete, scalar_order_key_t *keys) {
+    size_t split = policy->criterion_count;
+    for (size_t i = 0U; i < policy->criterion_count; ++i) {
+        if (policy->criteria[i] == SPORTING_HEAD_TO_HEAD &&
+            (policy->head_to_head_scope == SPORTING_H2H_RESOLVED_ROUNDS || complete)) {
+            split = i;
+            break;
+        }
+    }
+    for (size_t i = 0U; i < r->team_count; ++i) {
+        int status = scalar_key_fill(r, &r->ranks[i], policy, 0U, split, &keys[i]);
+        if (status != 0) return status;
+    }
+    if (split == policy->criterion_count) return 0;
+    int status = fill_head_to_head(r, policy, split, keys);
+    if (status != 0) return status;
+    for (size_t i = 0U; i < r->team_count; ++i) {
+        status = scalar_key_fill(r, &r->ranks[i], policy, split + 1U,
+                                 policy->criterion_count, &keys[i]);
+        if (status != 0) return status;
+    }
+    return 0;
 }
 
 /* A domain-specific key; unlike the generic ranking's ID tiebreak, equality
@@ -252,11 +340,7 @@ static int resolve(const competition_t *competition,
          options->scope != SEASON_RESOLVE_FINALIZED_PREFIX) ||
         (options->ranking_backend != SEASON_RANKING_HEAPSORT &&
          options->ranking_backend != SEASON_RANKING_AVL)) return -EINVAL;
-    if (policy != NULL) {
-        if (sporting_policy_validate(policy) != 0) return -EINVAL;
-        for (size_t i = 0U; i < policy->criterion_count; ++i)
-            if (policy->criteria[i] == SPORTING_HEAD_TO_HEAD) return -ENOTSUP;
-    }
+    if (policy != NULL && sporting_policy_validate(policy) != 0) return -EINVAL;
     const size_t n = competition_team_count(competition);
     const size_t r = competition_round_count(competition);
     if (n == 0U || n > UINT32_MAX || (n & 1U) != 0U ||
@@ -398,10 +482,8 @@ static int resolve(const competition_t *competition,
     if (policy != NULL) {
         keys = leaderboard_alloc_calloc(n, sizeof(*keys));
         if (keys == NULL) { status = -ENOMEM; goto ranking_done; }
-        for (size_t i = 0U; i < n; ++i) {
-            status = scalar_key_create(result, &result->ranks[i], policy, &keys[i]);
-            if (status != 0) goto ranking_done;
-        }
+        status = create_policy_keys(result, policy, rounds == r, keys);
+        if (status != 0) goto ranking_done;
     }
     if (options->ranking_backend == SEASON_RANKING_AVL) {
         status = sort_ranks_avl(result->ranks, n, keys);

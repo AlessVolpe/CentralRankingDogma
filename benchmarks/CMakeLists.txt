@@ -9,7 +9,7 @@ if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
 endif ()
 
 # 3.1.2 research tools are optional, C11-only public-API consumers.
-foreach (name IN ITEMS ranking_compare season_experiment memory_compare)
+foreach (name IN ITEMS ranking_compare season_experiment memory_compare head_to_head_compare)
     add_executable(crd_${name} ${name}.c)
     string(REPLACE "_" "-" crd_executable_suffix "${name}")
     set_target_properties(crd_${name} PROPERTIES
@@ -23,13 +23,15 @@ foreach (name IN ITEMS ranking_compare season_experiment memory_compare)
     endif ()
 endforeach ()
 if (CRD_RESEARCH_PROFILE)
-    target_compile_definitions(crd_season_experiment PRIVATE CRD_RESEARCH_PROFILE)
-    target_include_directories(crd_season_experiment PRIVATE
-        ${PROJECT_SOURCE_DIR}/native/src/internal)
+    foreach (target IN ITEMS crd_season_experiment crd_head_to_head_compare)
+        target_compile_definitions(${target} PRIVATE CRD_RESEARCH_PROFILE)
+        target_include_directories(${target} PRIVATE ${PROJECT_SOURCE_DIR}/native/src/internal)
+    endforeach ()
 endif ()
 
 if (BUILD_TESTING)
     # Correctness-only smoke check. Never gate CI on wall/CPU times.
+    add_test(NAME head_to_head_compare_smoke COMMAND crd_head_to_head_compare 8 1 2)
     add_test(NAME benchmark_smoke COMMAND crd_bench 1000 1)
     add_test(NAME ranking_compare_smoke
              COMMAND crd_ranking_compare 8 1 5489 3)

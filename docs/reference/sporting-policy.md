@@ -2,10 +2,10 @@
 
 ## Abstract
 
-**Status:** PR 3 implements scalar policy-aware season ranking in addition to
-PR 2 validation and scoring primitives. Head-to-head execution, policy-aware
-batch execution and wire 2.0 remain planned; the released 3.1.4 package is
-unchanged.
+**Status:** PR 4 implements all six ordered sporting criteria, including
+head-to-head, following PR 2 scoring primitives and PR 3 policy-aware scalar
+resolution. Policy-aware batch execution and wire 2.0 remain planned; the
+released 3.1.4 package is unchanged.
 This contract separates match scoring, championship accumulation, sporting
 order and presentation. It defines a general deterministic research policy;
 provider equivalence is a separate evidence question. See the
@@ -135,12 +135,34 @@ dense rank. UUID byte order determines presentation only within that group.
 Do not use the outcome of a pair's direct matches as a comparator: it may be
 cyclic. Both heapsort and AVL must consume an immutable, transitive ordering
 key representing the refined partition and a separate presentation key. For
-example, an ordinal per final group plus UUID is sufficient. The precise
-implementation and performance trade-offs belong to PRs 3–4. A scalar-only
-policy uses an equivalent lexicographic composite key without refinement in
-PR 3. The current policy-aware resolver rejects every policy containing
-head-to-head with `-ENOTSUP` until PR 4 implements that criterion; it does not
-silently skip even an inactive declared head-to-head criterion.
+example, an ordinal per final group plus UUID is sufficient. PR 4 exploits the uniqueness constraint: there is at most one head-to-head
+criterion, so all preceding and following criteria are scalar. Let $A_i$ be
+the vector of preceding scalar quantities, with goals against negated after
+widening, and $B_i$ the vector of following scalar quantities. Define the
+frozen group of team $i$ as $S_i=\{j:A_j=A_i\}$. The final key is
+
+```math
+K_i=(A_i,H_i(S_i),B_i).
+```
+
+Construct the prefix slots of a zero-initialized six-element signed 64-bit
+vector. Heapsort the rank records using the prefix only and label adjacent
+sporting-equivalent teams by a common group index (never by UUID equality).
+Restore the UUID-indexed record layout using in-place permutation swaps. A
+single traversal of owned, already resolved fixture records then adds the
+configured outcome awards to both participants' head-to-head slots only when
+their frozen labels agree. Use final corrected goals, not raw score bands.
+Finally fill the scalar suffix and pass the now immutable vectors to either
+final backend. Unused slots and an inactive head-to-head slot remain zero
+for every team, so inactivity is equivalent to removing that criterion.
+
+If head-to-head is first, every fixture lies within the single group and its
+value is exactly overall championship points: copy those points without a
+scan or group map. If all prefix groups are singletons, no internal fixture
+exists and the scan is unnecessary. Scalar-only and inactive-head-to-head
+policies require no prefix sorting or group map. The preliminary heapsort is
+shared by both final backends; backend timings must include it. See the
+[controlled experiment](../research/head-to-head-experiment.md).
 
 The candidate Fantacalcio profile has championship points first, followed by
 any unique sequence of the documented tie criteria, `home_adjusted` fantasy
@@ -183,8 +205,20 @@ only equal-criterion teams remain together. Induction over the finite unique
 criteria establishes an ordered partition of the team set. Assigning its
 groups distinct increasing ordinals gives a transitive total preorder;
 adding UUID produces a total presentation order without breaking sporting
-equality. This proof assumes correct fixture resolution and group-local sums;
-it is not a proof of provider behavior or of an unimplemented C routine.
+equality. For the implemented prefix construction, equality of $A$ is precisely
+membership in the ordered partition immediately before head-to-head, by
+induction over the preceding scalar criteria. Each internal resolved fixture
+is visited once, so the single scan gives exactly $H_i(S_i)$ for each team.
+Comparisons of different prefixes cannot be changed by later key slots;
+within a prefix, the frozen mini-table value refines the partition once;
+the scalar suffix refines only those remaining ties. Thus lexicographic
+comparison of completed $K_i$ is equivalent to sequential refinement.
+A strict total presentation order follows by appending UUID, without changing
+sporting equality. Restoring the record layout before final sorting preserves
+the team-index association; every permutation swap places at least one entry
+in its indexed slot, so restoration terminates after fewer than $N$ swaps.
+This argument assumes valid fixture records and checked arithmetic, and does
+not prove provider equivalence or exhaust all possible C executions.
 
 Each team has exactly one observed score per evaluated round, so its intrinsic
 total remains calendar-independent. The home-adjusted total may vary with
@@ -202,15 +236,21 @@ error invalidates the batch, including any partial observation stream.
 
 ## 5. Complexity
 
-There are at most six criteria. A reference refinement using comparison
-sorting per group costs $O(N\log N)$ per stage because the sum of group sizes
-is $N$. With a team-index-to-group mapping, one traversal of $M_k$ computes all
-head-to-head sums in $O(kN)$ time and $O(N)$ extra storage, without an $N^2$
-encounter matrix. Thus an implementation can achieve $O(kN+N\log N)$ total
-resolution work excluding independent calendar validation, and $O(N)$
-additional ranking workspace beyond the owned fixture/result data. Allocation,
-key copies, backend traversal and preprocessing costs must be included in
-benchmarks. These are design bounds, not measured 3.2.0 performance results.
+There are at most six criteria. PR 4 performs at most one prefix sort and
+one final sort, each $O(N\log N)$ comparison work. Group labeling,
+permutation restoration and scalar key construction take $O(N)$ time.
+One traversal of $M_k$ computes all head-to-head sums in $O(kN)$ time, without
+an $N^2$ encounter matrix. The group map requests $N$ `uint32_t` labels and is
+released before the final sort; the additional ranking workspace is $O(N)$.
+Thus the explicit heapsort resolution/ranking work is $O(kN+N\log N)$
+excluding independent calendar validation and snapshot-access costs. The AVL
+path has the same tree-work bound plus its expected hashmap lookup costs;
+no adversarial worst-case hashmap bound is implied. The complete result
+still owns $O(kN+N)$ fixture and team data; the existing competition snapshot
+has its own pair-count storage. This is not a claim of linear total memory.
+The [pilot experiment](../research/head-to-head-experiment.md) measures the
+shared prefix preprocessing, final backend and complete resolver separately
+from correctness evidence.
 
 ## 6. Public C11 interface and ownership
 
@@ -297,8 +337,8 @@ The effective-home helper uses the same checked arithmetic as the match
 resolver. Its caller supplies round-effective rules, with cycle exclusions
 already applied. The legacy uniform constructor retains its historical
 `-EINVAL` result for arithmetic overflow; the new constructor reports
-`-EOVERFLOW`. PR 3 implements policy-aware
-fantasy totals and scalar ranking. The existing `match_result_t` raw score
+`-EOVERFLOW`. PRs 3–4 implement policy-aware
+fantasy totals and all six criteria, with both activation scopes. The existing `match_result_t` raw score
 fields and the intrinsic `season_rank_entry_t.fantasy_total_tenths` field are
 preserved. New policy-aware results expose intrinsic, adjusted and selected
 totals through `season_resolution_fantasy_totals_at()` and the copied
@@ -345,9 +385,17 @@ Independent synthetic expectations and the provider evidence plan are in the
 and [configurable standings rollback](../../tests/adversarial/test_configurable_standings.c)
 contracts. PR 3 adds [scalar policy resolution](../../tests/contracts/test_policy_resolution.c)
 and [failure safety](../../tests/adversarial/test_policy_resolution_failures.c)
-coverage, including all 261 valid scalar criterion orders. Head-to-head and
-provider equivalence remain unverified. See the [milestone record](../milestones/3.2.0.md)
-for scoped execution evidence.
+coverage, including all 261 valid scalar criterion orders. PR 4 adds the
+[independent head-to-head oracle](../../tests/contracts/test_head_to_head.c):
+all 1,370 ordered policies containing both mandatory championship points and
+head-to-head, four award configurations and both total bases, verified on
+both final backends. Exact Cases A–C distinguish prefix membership, no
+recursion, raw totals and completion gating. Additional tests cover generated
+calendars, pending gaps, no encounters, zero and maximum awards, corrected
+outcomes and fault-injected group-map/backend construction. Provider
+equivalence remains unverified. See the [milestone record](../milestones/3.2.0.md)
+and [pilot experiment](../research/head-to-head-experiment.md) for scoped
+execution evidence.
 
 ## 8. Limitations
 

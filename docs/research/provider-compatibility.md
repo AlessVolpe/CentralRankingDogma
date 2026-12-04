@@ -230,6 +230,9 @@ calculated predictions with observed provider output; distinguish display
 order from sporting rank. Use controlled synthetic/authorized examples and
 retain only appropriately licensed or permissioned anonymized evidence.
 A support answer can clarify documented semantics but is not a substitute for
-runtime observations. PRs 3–4 implement both explicit total bases and head-to-head scopes;
-PR 7 records observed provider agreement and discrepancies. Any unresolved
+runtime observations. PRs 3–4 implement both explicit total bases and head-to-head scopes. The
+[head-to-head native contract](../../tests/contracts/test_head_to_head.c)
+now verifies Cases A–C against both native backends, including the completed
+partial-cycle variant of Case C. PR 7 records observed provider agreement and
+discrepancies. Any unresolved
 provider-specific case remains unverified, not silently assumed equivalent.
