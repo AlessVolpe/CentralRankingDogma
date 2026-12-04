@@ -2,9 +2,10 @@
 
 ## Abstract
 
-**Status:** PR 2 implements policy validation, configurable match thresholds
-and configurable point accumulation. Policy-aware season ranking, batch
-execution and wire 2.0 remain planned; the released 3.1.4 package is unchanged.
+**Status:** PR 3 implements scalar policy-aware season ranking in addition to
+PR 2 validation and scoring primitives. Head-to-head execution, policy-aware
+batch execution and wire 2.0 remain planned; the released 3.1.4 package is
+unchanged.
 This contract separates match scoring, championship accumulation, sporting
 order and presentation. It defines a general deterministic research policy;
 provider equivalence is a separate evidence question. See the
@@ -136,7 +137,10 @@ cyclic. Both heapsort and AVL must consume an immutable, transitive ordering
 key representing the refined partition and a separate presentation key. For
 example, an ordinal per final group plus UUID is sufficient. The precise
 implementation and performance trade-offs belong to PRs 3–4. A scalar-only
-policy may use an equivalent lexicographic composite key without refinement.
+policy uses an equivalent lexicographic composite key without refinement in
+PR 3. The current policy-aware resolver rejects every policy containing
+head-to-head with `-ENOTSUP` until PR 4 implements that criterion; it does not
+silently skip even an inactive declared head-to-head criterion.
 
 The candidate Fantacalcio profile has championship points first, followed by
 any unique sequence of the documented tie criteria, `home_adjusted` fantasy
@@ -293,12 +297,15 @@ The effective-home helper uses the same checked arithmetic as the match
 resolver. Its caller supplies round-effective rules, with cycle exclusions
 already applied. The legacy uniform constructor retains its historical
 `-EINVAL` result for arithmetic overflow; the new constructor reports
-`-EOVERFLOW`. PR 3 supplies policy-aware
-fantasy totals and ranking. Preserve the existing `match_result_t` raw score
-fields and the intrinsic `season_rank_entry_t.fantasy_total_tenths` field.
-New policy-aware results expose both totals through an additive accessor (exact
-signature to be settled with PR 3); ranking uses the explicitly selected total,
-not necessarily that legacy field. The effective bonus used by accumulation
+`-EOVERFLOW`. PR 3 implements policy-aware
+fantasy totals and scalar ranking. The existing `match_result_t` raw score
+fields and the intrinsic `season_rank_entry_t.fantasy_total_tenths` field are
+preserved. New policy-aware results expose intrinsic, adjusted and selected
+totals through `season_resolution_fantasy_totals_at()` and the copied
+`season_fantasy_totals_t` value. The accessor uses a zero-based display
+position. Ranking uses the explicitly selected total, not necessarily that
+legacy field. Legacy-only results return `-ENOTSUP` from the new accessor;
+they incur no new adjusted-total overflow check. The effective bonus used by accumulation
 must be the same checked value used by match resolution. Neither old struct
 layouts nor legacy-only result arithmetic are extended implicitly.
 
@@ -336,8 +343,10 @@ Independent synthetic expectations and the provider evidence plan are in the
 [sporting-policy validation](../../tests/contracts/test_sporting_policy.c),
 [configurable match scoring](../../tests/contracts/test_configurable_match.c)
 and [configurable standings rollback](../../tests/adversarial/test_configurable_standings.c)
-contracts. These exercise the implemented primitives, not season ranking
-or provider equivalence. See the [milestone record](../milestones/3.2.0.md)
+contracts. PR 3 adds [scalar policy resolution](../../tests/contracts/test_policy_resolution.c)
+and [failure safety](../../tests/adversarial/test_policy_resolution_failures.c)
+coverage, including all 261 valid scalar criterion orders. Head-to-head and
+provider equivalence remain unverified. See the [milestone record](../milestones/3.2.0.md)
 for scoped execution evidence.
 
 ## 8. Limitations

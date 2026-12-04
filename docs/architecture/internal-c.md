@@ -1,4 +1,4 @@
-# Internal C architecture: native 3.1.3 baseline
+# Internal C architecture: native modules and ownership
 
 The principal Mermaid dependency diagram is in the [root README](../../README.md#internal-c-architecture). Its graph is deliberately more prominent than the future web application, because this repository ships the native C11 library.
 
@@ -25,10 +25,10 @@ The root CMake project delegates native targets to `native/CMakeLists.txt`, benc
 - `team_t` owns its allocated display name; the caller supplies the UUID.
 - `competition_t` deep-copies imported input and owns its fixture/score arrays and team records. Names returned by accessors are borrowed read-only views.
 - `calendar_generator_t` borrows the competition during its lifetime. `calendar_t` owns its returned fixtures and can outlive the generator.
-- `standings_t` copies the UUID mapping and award configuration and owns per-team goal statistics; its entries are mutable per experiment. PR 2 provides configurable scoring primitives; the existing season and Monte Carlo entry points still use the legacy policy.
-- `season_resolution_t` owns copied UUIDs, ranked entries, fixture outcomes and private standings; it outlives competition/calendar/rules source objects.
+- `standings_t` copies the UUID mapping and award configuration and owns per-team goal statistics; its entries are mutable per experiment. PR 2 provides configurable scoring primitives; PR 3 integrates them in explicit scalar season resolution. The legacy season and Monte Carlo entry points retain their previous policy.
+- `season_resolution_t` owns copied UUIDs, ranked entries, fixture outcomes and private standings. Policy-aware results also own adjusted totals and the selected fantasy-total basis; all temporary scalar ranking keys are released before publication. Results outlive competition/calendar/rules/policy source objects.
 - `monte_carlo_result_t` owns the historical baseline and online aggregates; temporary generated calendars and season outputs are destroyed after each draw. CSV streams remain caller-owned.
-- The opaque `ranking_t` owns IDs and either scalar scores or copied fixed-size composite keys. Comparator context is borrowed. `season_resolve_with_options()` can use it for sporting order, while `season_resolve()` keeps heapsort by default.
+- The opaque `ranking_t` owns IDs and either scalar scores or copied fixed-size composite keys. Comparator context is borrowed. `season_resolve_with_options()` and `season_resolve_with_policy()` can use it for sporting order, while `season_resolve()` keeps heapsort by default. Policy-aware scalar keys are constructed outside the generic ranking module.
 
 ## Future boundary
 
