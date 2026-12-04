@@ -46,14 +46,18 @@ is interpreted as an implicit policy. An example policy (not a whole request):
     "head_to_head",
     "fantasy_total",
     "goal_difference"
-  ]
+  ],
+  "head_to_head_scope": "completed_season_only",
+  "fantasy_total_basis": "home_adjusted"
 }
 ```
 
 All three award fields are required unsigned 32-bit integers. Criteria are
 ordered strings, one to six, unique, including `championship_points`; the
 six allowed values and directions are defined in the sporting-policy paper.
-No unknown/nullable policy, duplicate criterion, partial object, preset name,
+Both `head_to_head_scope` (`resolved_rounds` or `completed_season_only`) and
+`fantasy_total_basis` (`intrinsic` or `home_adjusted`) are required enum
+strings, even if the corresponding criterion is absent. No unknown/nullable policy, duplicate criterion, partial object, preset name,
 implicit default, extra property or arbitrary direction field is accepted.
 The schema can enforce basic shape, range, uniqueness and mandatory criterion;
 native code checks the full semantic contract and arithmetic.
@@ -69,18 +73,31 @@ native code checks the full semantic contract and arithmetic.
 
 A successful v2 `validate`, `resolve` or `simulate` result adds required
 `effective_rules` and `effective_sporting_policy` objects, with the same
-complete field shapes as the input; no other new result fields are required
-for this milestone. They are the effective configured values before per-round
+complete field shapes as the input. V2 resolution and simulation baseline
+standings also expose the two explicit fantasy totals described below. They are the effective configured values before per-round
 home advantage exclusion, not a list of per-fixture adjustments. `validate`
 checks the snapshot and configuration validity, not successful arithmetic for
 every future calendar. `simulation_ready` retains its score-completeness
 meaning, not a promise of generation or resolution feasibility.
 
-Preserve v1 standings fields and types: championship points are now the
-configured awards, but sporting ranks remain standard competition ranks and
-UUID order remains presentation only. Basic and advanced views, nullable
-zero-sample estimates, partial-completion statuses, per-team rank frequencies,
-CSV format and statistical denominators retain v1 semantics. Do not echo
+Retain existing v1 standings field names and types in v2, with explicit v2
+semantics: championship points use configured awards; `fantasy_total_tenths`
+is the selected ranking-basis total. Each v2 standings row also requires
+`intrinsic_fantasy_total_tenths` and `home_adjusted_fantasy_total_tenths`, both
+uint32, with the selected value equal to the corresponding explicit field.
+The match result's raw score fields retain their existing meaning. The
+provider profile skips head-to-head until the supplied full schedule is
+finalized, not just until a round-robin cycle ends; results remain provisional
+under the existing scope rule. Sporting ranks remain standard competition
+ranks and UUID order remains presentation only.
+
+Basic and advanced views, nullable zero-sample estimates, partial-completion
+statuses, per-team rank frequencies and statistical denominators retain v1
+semantics. The v1 CSV format and intrinsic total semantics remain unchanged.
+For v2 observations, specify and test a versioned CSV representation in PR 6
+that includes both totals, with the existing fantasy-points column identifying
+the selected basis. Bind the CSV to the complete effective configuration in
+application provenance; never interpret an adjusted column as intrinsic. Do not echo
 rules/policy in v1 results or add them to the policy-independent generated
 calendar replay recipe. For new research, the application must record the
 wire version, native version and build identity, source snapshot identity,
@@ -114,19 +131,33 @@ sporting policy, format/origin metadata and a historical CRD compatibility
 classification. The adapter will project the explicit sporting fields and
 rule configuration into the selected wire request, not forward the entire
 snapshot or reinterpret a historical digest. Unknown policy is not a legacy
-default. The application must reject missing, invalid or unsupported sporting
+default. The stored FDS 0.3.0 declared policy lacks the two new semantic fields.
+FDS 0.4.0 must explicitly resolve them, through a reviewed versioned policy
+representation or separately recorded execution configuration; never infer
+provider semantics merely from criterion order. An explicitly identified
+legacy native-reference policy has intrinsic totals and the legacy criteria;
+its translation can select `resolved_rounds` explicitly. Preserve frozen
+snapshot bytes, origin metadata and digest, and bind the chosen execution
+semantics to experiment provenance. The application must reject missing, invalid or unsupported sporting
 semantics before policy-dependent execution; generation alone does not certify
 resolution.
 Provider compatibility is a separate claim requiring evidence, not a native
 wire success flag. FDS's first-threshold constraint, including persistence
 validation, must be migrated deliberately for new configurations in 0.4.0;
 existing frozen revisions and canonical identifiers remain unchanged.
+The adapter must also establish that input scores exclude home advantage;
+provider cumulative adjusted totals are not interchangeable with intrinsic
+observations. Half-point provider increments and the candidate provider
+profile are adapter compatibility checks, not restrictions on the general
+native wire domain.
 
 ## Acceptance
 
 PR 6 must verify strict v1 compatibility, positive and negative v2 schema
 examples, actual executable dispatch, per-operation configuration rules,
 versioned errors and progress, configuration echo, legacy/default equivalence,
-independent consumers, overflow, replay and bounded I/O. Tests must distinguish
+independent consumers, overflow, replay and bounded I/O. Include both total
+bases and scope enums, missing/invalid enum values, complete/prefix gating,
+selected-total consistency, adjusted-total overflow and versioned CSV semantics. Tests must distinguish
 schema validity, native validity, runnable calendars and provider compatibility.
 No new schema or executable capability is claimed in PR 1.
