@@ -344,6 +344,12 @@ crd_apply_dev_options(test_match)
 set_target_properties(test_match PROPERTIES C_EXTENSIONS OFF)
 add_test(NAME match_contract COMMAND test_match)
 
+add_executable(test_configurable_match contracts/test_configurable_match.c)
+target_link_libraries(test_configurable_match PRIVATE CentralRankingDogma::central_ranking_dogma)
+crd_apply_dev_options(test_configurable_match)
+set_target_properties(test_configurable_match PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME configurable_match_contract COMMAND test_configurable_match)
+
 add_executable(test_season_resolution contracts/test_season_resolution.c)
 target_link_libraries(test_season_resolution PRIVATE CentralRankingDogma::central_ranking_dogma)
 crd_apply_dev_options(test_season_resolution)
