@@ -1,8 +1,8 @@
 # 3.1.4 final release verification and compatibility audit
 
-**Status:** PR D (#32) release candidate. The source-level checks and release
-packaging workflow are defined here; the `v3.1.4` tag and GitHub Release must
-**not** be recorded as published until the post-merge job succeeds. Refer to
+**Status:** PR D (#32) merged; v3.1.4 published after successful exact-commit
+release verification. This document retains the acceptance procedure and
+records observed publication evidence below. Refer to
 [release automation](release-automation.md) for its triggers and recovery rules.
 
 ## Acceptance matrix
@@ -75,9 +75,23 @@ that their published external SHA-256 values were reverified.
 
 ## Post-merge release acceptance
 
-Once PR D has passed required checks and been merged, the workflow on `master`
-should detect CMake version `3.1.4` and attempt publication automatically.
-Only **after a successful publication job**, record the release as completed.
+PR D merged on 2026-11-20 at 18:53 UTC. The release workflow detected 3.1.4
+and published the verified commit at 18:55 UTC.
+
+- Release: [v3.1.4](https://github.com/AlessVolpe/CentralRankingDogma/releases/tag/v3.1.4), neither draft nor prerelease.
+- Tag target: `f3f603422fcb1fbd9f91f81942d7245f7ac1e189`.
+- [Automatic native release](https://github.com/AlessVolpe/CentralRankingDogma/actions/runs/44796988577): all eight jobs succeeded, including publication job `136499860320`.
+- Linux GCC and Windows UCRT64 installable packages, Clang ASan/UBSan,
+  both libFuzzer campaigns, and research/schema/documentation gates passed.
+- Assets: `central-ranking-dogma-v3.1.4-linux-x86_64.tar.gz`,
+  `central-ranking-dogma-v3.1.4-windows-ucrt64-x86_64.zip`, `SHA256SUMS.txt`.
+- Subsequent `master` revision `37012cbeaba522fc0aba201b34b5414cc1dfe483`
+  differs from the tag only in README.md; [native CI](https://github.com/AlessVolpe/CentralRankingDogma/actions/runs/44798149663)
+  passed and the release workflow correctly skipped republication.
+
+This reconciliation inspects GitHub metadata and job results; it does not
+independently download or checksum the published archives. To repeat the
+release inspection:
 
 ```sh
 gh release view v3.1.4 --repo AlessVolpe/CentralRankingDogma \

@@ -32,6 +32,6 @@ the response envelope and process status, and imposes a configurable timeout.
 It is a demonstration consumer, not the future Python worker or web app.
 A build-specific `engine.id` is required for generated-calendar replay.
 
-External code includes only installed public headers. PR D sets native package version `3.1.4`, with publication pending successful verification after merge into `master`. The package rename is a breaking *build integration* change but does not rename exported C functions or domain types. The version check is not a guarantee of ABI compatibility with older `player_t` clients.
+External code includes only installed public headers. Native package version `3.1.4` was published after successful [release verification](release-verification.md). The package rename is a breaking *build integration* change but does not rename exported C functions or domain types. The version check is not a guarantee of ABI compatibility with older `player_t` clients.
 
 Legacy GNU-extension hashmap macros remain available but modern consumers should use the strict C11 typed interface. See [API architecture](../architecture/internal-c.md), the [source layout](repository-layout.md), [migration guide](migration-3.1.4.md), and [historical portable packaging contract](../archive/portable-callbacks-failures-packaging.md).

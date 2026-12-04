@@ -24,10 +24,11 @@ the version bump cannot accidentally publish the old `3.1.3` baseline.
    Release notes use the [category configuration](../../.github/release.yml),
    falling back to Other changes for unlabelled pull requests.
 
-For the first canonical CRD release, merge a reviewed PR that changes CMake and
-all active version references to `3.1.4`. The resulting `master` push then
-publishes `v3.1.4` automatically if all checks succeed. Subsequent versions
-follow exactly the same procedure.
+The first canonical CRD release, `v3.1.4`, was published automatically after
+PR #32 merged on 2026-11-20. See the [release verification record](release-verification.md).
+Subsequent versions follow the same procedure: reconcile CMake and active
+version references in a reviewed release PR, then allow the gated workflow to
+publish the exact verified `master` commit.
 
 ## Distributed files and compatibility
 
