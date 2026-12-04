@@ -377,6 +377,22 @@ crd_apply_dev_options(test_resolution_failures)
 set_target_properties(test_resolution_failures PROPERTIES C_EXTENSIONS OFF)
 add_test(NAME season_resolution_failures COMMAND test_resolution_failures)
 
+# 3.2.0 PR 3: explicit scalar policy resolution and error atomicity.
+add_executable(test_policy_resolution contracts/test_policy_resolution.c)
+target_link_libraries(test_policy_resolution PRIVATE CentralRankingDogma::central_ranking_dogma)
+crd_apply_dev_options(test_policy_resolution)
+set_target_properties(test_policy_resolution PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME policy_resolution_contract COMMAND test_policy_resolution)
+
+add_executable(test_policy_resolution_failures adversarial/test_policy_resolution_failures.c)
+target_include_directories(test_policy_resolution_failures PRIVATE
+    ${PROJECT_SOURCE_DIR}/native/include ${PROJECT_SOURCE_DIR}/native/src/internal)
+target_compile_definitions(test_policy_resolution_failures PRIVATE CRD_TEST_ALLOCATION_FAULTS)
+target_link_libraries(test_policy_resolution_failures PRIVATE crd_fault_test)
+crd_apply_dev_options(test_policy_resolution_failures)
+set_target_properties(test_policy_resolution_failures PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME policy_resolution_failures COMMAND test_policy_resolution_failures)
+
 # 3.1.2 PR A: scalar API compatibility and custom-key reference model.
 add_executable(test_ranking_custom unit/test_ranking_custom.c)
 target_link_libraries(test_ranking_custom PRIVATE CentralRankingDogma::central_ranking_dogma)

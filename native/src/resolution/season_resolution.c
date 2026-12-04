@@ -24,6 +24,8 @@ struct season_resolution {
     season_fixture_result_t *fixtures;
     season_rank_entry_t *ranks;
     team_uuid_t *ids;
+    uint32_t *adjusted_totals; /* team-index order; NULL for legacy results */
+    sporting_fantasy_total_basis_t fantasy_total_basis;
 };
 
 void season_resolution_destroy(season_resolution_t *r) {
@@ -32,17 +34,85 @@ void season_resolution_destroy(season_resolution_t *r) {
     free(r->fixtures);
     free(r->ranks);
     free(r->ids);
+    free(r->adjusted_totals);
     free(r);
 }
 
-static int rank_cmp(const void *lhs, const void *rhs) {
-    const season_rank_entry_t *a = lhs, *b = rhs;
+/* Keys are immutable and indexed by UUID-sorted team index. A fixed-length
+ * lexicographic vector avoids arithmetic packing and comparator cycles.
+ * Unused slots are zero; goals against is negated in int64_t. */
+typedef struct scalar_order_key {
+    int64_t values[6];
+} scalar_order_key_t;
+
+static int scalar_key_compare(const void *lhs, const void *rhs, void *unused) {
+    (void)unused;
+    const scalar_order_key_t *a = lhs, *b = rhs;
+    for (size_t i = 0U; i < 6U; ++i) {
+        if (a->values[i] != b->values[i])
+            return a->values[i] > b->values[i] ? -1 : 1;
+    }
+    return 0;
+}
+
+static uint32_t ranking_fantasy_total(const season_resolution_t *r,
+                                      const season_rank_entry_t *entry) {
+    return r->fantasy_total_basis == SPORTING_FANTASY_TOTAL_HOME_ADJUSTED ?
+           r->adjusted_totals[entry->team_index] : entry->fantasy_total_tenths;
+}
+
+static int scalar_key_create(const season_resolution_t *r,
+                             const season_rank_entry_t *entry,
+                             const sporting_policy_t *policy,
+                             scalar_order_key_t *out) {
+    scalar_order_key_t key = {{0}};
+    for (size_t i = 0U; i < policy->criterion_count; ++i) {
+        switch (policy->criteria[i]) {
+            case SPORTING_CHAMPIONSHIP_POINTS:
+                key.values[i] = entry->standings.championship_points;
+                break;
+            case SPORTING_FANTASY_TOTAL:
+                key.values[i] = ranking_fantasy_total(r, entry);
+                break;
+            case SPORTING_GOAL_DIFFERENCE:
+                key.values[i] = entry->goal_difference;
+                break;
+            case SPORTING_GOALS_FOR:
+                key.values[i] = entry->goal_stats.goals_for;
+                break;
+            case SPORTING_GOALS_AGAINST:
+                key.values[i] = -(int64_t)entry->goal_stats.goals_against;
+                break;
+            default:
+                return -ENOTSUP; /* validated scalar-only contract */
+        }
+    }
+    *out = key;
+    return 0;
+}
+
+static int legacy_sporting_cmp(const season_rank_entry_t *a,
+                               const season_rank_entry_t *b) {
     if (a->standings.championship_points != b->standings.championship_points)
         return a->standings.championship_points > b->standings.championship_points ? -1 : 1;
     if (a->fantasy_total_tenths != b->fantasy_total_tenths)
         return a->fantasy_total_tenths > b->fantasy_total_tenths ? -1 : 1;
     if (a->goal_difference != b->goal_difference)
         return a->goal_difference > b->goal_difference ? -1 : 1;
+    return 0;
+}
+
+static int sporting_cmp(const season_rank_entry_t *a,
+                         const season_rank_entry_t *b,
+                         const scalar_order_key_t *keys) {
+    return keys == NULL ? legacy_sporting_cmp(a, b) :
+           scalar_key_compare(&keys[a->team_index], &keys[b->team_index], NULL);
+}
+
+static int rank_cmp(const season_rank_entry_t *a, const season_rank_entry_t *b,
+                    const scalar_order_key_t *keys) {
+    const int cmp = sporting_cmp(a, b, keys);
+    if (cmp != 0) return cmp;
     /* competition indices follow sorted binary UUIDs, not input ordering. */
     if (a->team_index < b->team_index) return -1;
     if (a->team_index > b->team_index) return 1;
@@ -59,12 +129,13 @@ static void swap_ranks(season_rank_entry_t *a, season_rank_entry_t *b) {
 
 /* Rank comparator is negative for the earlier sporting position. Build a
  * max-heap of the LATER positions so extraction produces the desired order. */
-static void sift_down(season_rank_entry_t *r, size_t root, size_t end) {
+static void sift_down(season_rank_entry_t *r, size_t root, size_t end,
+                      const scalar_order_key_t *keys) {
     while (root < end / 2U) {
         size_t child = root * 2U + 1U;
         size_t late = root;
-        if (rank_cmp(&r[late], &r[child]) < 0) late = child;
-        if (child + 1U < end && rank_cmp(&r[late], &r[child + 1U]) < 0)
+        if (rank_cmp(&r[late], &r[child], keys) < 0) late = child;
+        if (child + 1U < end && rank_cmp(&r[late], &r[child + 1U], keys) < 0)
             late = child + 1U;
         if (late == root) return;
         swap_ranks(&r[root], &r[late]);
@@ -72,11 +143,12 @@ static void sift_down(season_rank_entry_t *r, size_t root, size_t end) {
     }
 }
 
-static void sort_ranks(season_rank_entry_t *r, size_t n) {
-    for (size_t i = n / 2U; i > 0U; --i) sift_down(r, i - 1U, n);
+static void sort_ranks(season_rank_entry_t *r, size_t n,
+                       const scalar_order_key_t *keys) {
+    for (size_t i = n / 2U; i > 0U; --i) sift_down(r, i - 1U, n, keys);
     for (size_t end = n; end > 1U; --end) {
         swap_ranks(&r[0], &r[end - 1U]);
-        sift_down(r, 0U, end - 1U);
+        sift_down(r, 0U, end - 1U, keys);
     }
 }
 
@@ -103,9 +175,11 @@ static int sporting_key_compare(const void *lhs, const void *rhs, void *unused) 
 /* The original team index is UUID-sorted. Its fixed-width hexadecimal text
  * is consequently a portable ID-order tiebreak that exactly matches the
  * reference heapsort, without relying on host byte order or UUID padding. */
-static int sort_ranks_avl(season_rank_entry_t *ranks, size_t n) {
-    ranking_t *tree = ranking_new_custom(sizeof(sporting_order_key_t),
-                                        sporting_key_compare, NULL);
+static int sort_ranks_avl(season_rank_entry_t *ranks, size_t n,
+                          const scalar_order_key_t *keys) {
+    ranking_t *tree = keys == NULL ?
+        ranking_new_custom(sizeof(sporting_order_key_t), sporting_key_compare, NULL) :
+        ranking_new_custom(sizeof(scalar_order_key_t), scalar_key_compare, NULL);
     if (tree == NULL) return -ENOMEM;
     int status = 0;
     for (size_t i = 0U; i < n; ++i) {
@@ -116,7 +190,9 @@ static int sort_ranks_avl(season_rank_entry_t *ranks, size_t n) {
         };
         char id[9];
         (void)snprintf(id, sizeof(id), "%08" PRIx32, (uint32_t)ranks[i].team_index);
-        status = ranking_upsert_key(tree, id, &key);
+        const void *selected_key = keys == NULL ? (const void *)&key :
+                                   (const void *)&keys[ranks[i].team_index];
+        status = ranking_upsert_key(tree, id, selected_key);
         if (status != 0) goto done;
     }
     season_rank_entry_t *sorted = leaderboard_alloc_malloc(n * sizeof(*sorted));
@@ -134,13 +210,6 @@ static int sort_ranks_avl(season_rank_entry_t *ranks, size_t n) {
 done:
     ranking_destroy(tree);
     return status;
-}
-
-static bool sporting_tie(const season_rank_entry_t *a,
-                         const season_rank_entry_t *b) {
-    return a->standings.championship_points == b->standings.championship_points &&
-           a->fantasy_total_tenths == b->fantasy_total_tenths &&
-           a->goal_difference == b->goal_difference;
 }
 
 static int finalized_prefix(const competition_t *c, size_t n, size_t r,
@@ -165,24 +234,36 @@ static int finalized_prefix(const competition_t *c, size_t n, size_t r,
     return 0;
 }
 
-int season_resolve_with_options(const competition_t *competition,
-                                const calendar_t *selected_calendar,
-                                const match_rules_t *rules,
-                                const season_resolution_options_t *options,
-                                season_resolution_t **out) {
+/* NULL policy is internal-only: preserve the legacy threshold validation,
+ * result arithmetic and allocation path. Public explicit calls reject NULL. */
+static int resolve(const competition_t *competition,
+                   const calendar_t *selected_calendar,
+                   const match_rules_t *rules,
+                   const season_resolution_options_t *options,
+                   const sporting_policy_t *policy,
+                   season_resolution_t **out) {
     if (out == NULL) return -EINVAL;
     *out = NULL;
-    if (competition == NULL || match_rules_validate(rules) != 0 ||
+    if (competition == NULL ||
+        (policy == NULL ? match_rules_validate(rules) :
+                          match_rules_validate_configurable(rules)) != 0 ||
         options == NULL ||
         (options->scope != SEASON_RESOLVE_FULL_SEASON &&
          options->scope != SEASON_RESOLVE_FINALIZED_PREFIX) ||
         (options->ranking_backend != SEASON_RANKING_HEAPSORT &&
          options->ranking_backend != SEASON_RANKING_AVL)) return -EINVAL;
+    if (policy != NULL) {
+        if (sporting_policy_validate(policy) != 0) return -EINVAL;
+        for (size_t i = 0U; i < policy->criterion_count; ++i)
+            if (policy->criteria[i] == SPORTING_HEAD_TO_HEAD) return -ENOTSUP;
+    }
     const size_t n = competition_team_count(competition);
     const size_t r = competition_round_count(competition);
     if (n == 0U || n > UINT32_MAX || (n & 1U) != 0U ||
         n > SIZE_MAX / sizeof(team_uuid_t) ||
-        n > SIZE_MAX / sizeof(season_rank_entry_t)) return -EOVERFLOW;
+        n > SIZE_MAX / sizeof(season_rank_entry_t) ||
+        (policy != NULL && (n > SIZE_MAX / sizeof(uint32_t) ||
+                            n > SIZE_MAX / sizeof(scalar_order_key_t)))) return -EOVERFLOW;
     /* The final (possibly partial) N-1-round scheduling cycle starts here. */
     const size_t final_cycle_start = ((r - 1U) / (n - 1U)) * (n - 1U);
     if (selected_calendar != NULL) {
@@ -198,6 +279,7 @@ int season_resolve_with_options(const competition_t *competition,
     if (count > SIZE_MAX / sizeof(season_fixture_result_t)) return -EOVERFLOW;
     season_resolution_t *result = leaderboard_alloc_calloc(1U, sizeof(*result));
     if (result == NULL) return -ENOMEM;
+    scalar_order_key_t *keys = NULL;
     result->team_count = n;
     result->round_count = rounds;
     result->fixture_count = count;
@@ -210,7 +292,13 @@ int season_resolve_with_options(const competition_t *competition,
         status = -ENOMEM;
         goto fail;
     }
-    status = standings_create(competition, &result->standings);
+    if (policy != NULL) {
+        result->adjusted_totals = leaderboard_alloc_calloc(n, sizeof(*result->adjusted_totals));
+        if (result->adjusted_totals == NULL) { status = -ENOMEM; goto fail; }
+        result->fantasy_total_basis = policy->fantasy_total_basis;
+    }
+    status = policy == NULL ? standings_create(competition, &result->standings) :
+        standings_create_with_points(competition, &policy->points, &result->standings);
     if (status != 0) goto fail;
 
     for (size_t ti = 0U; ti < n; ++ti) {
@@ -226,8 +314,8 @@ int season_resolve_with_options(const competition_t *competition,
         uint32_t day = 0U;
         status = competition_round_matchday(competition, ri, &day);
         if (status != 0) goto fail;
-        /* Every score is accumulated once per round, irrespective of the
-         * selected opponents. This makes the tie-break invariant explicit. */
+        /* Intrinsic scores are accumulated once per round irrespective of
+         * opponents. Only explicit policy results also accumulate bonuses. */
         for (size_t ti = 0U; ti < n; ++ti) {
             fantasy_score_t score;
             status = competition_score_at(competition, (team_index_t)ti, ri, &score);
@@ -263,9 +351,27 @@ int season_resolve_with_options(const competition_t *competition,
             if (round_rules.home_advantage_exclude_final_cycle &&
                 ri >= final_cycle_start)
                 round_rules.home_advantage_enabled = false;
-            status = match_resolve_scores(&round_rules, home.points_tenths,
-                                         away.points_tenths, &record->result);
+            status = policy == NULL ?
+                match_resolve_scores(&round_rules, home.points_tenths,
+                                     away.points_tenths, &record->result) :
+                match_resolve_scores_configurable(&round_rules, home.points_tenths,
+                                                  away.points_tenths, &record->result);
             if (status != 0) goto fail;
+            if (policy != NULL) {
+                uint32_t effective_home;
+                status = match_effective_home_score(&round_rules, home.points_tenths,
+                                                    &effective_home);
+                if (status != 0) goto fail;
+                uint32_t *h = &result->adjusted_totals[f.home];
+                uint32_t *a = &result->adjusted_totals[f.away];
+                if (effective_home > UINT32_MAX - *h ||
+                    away.points_tenths > UINT32_MAX - *a) {
+                    status = -EOVERFLOW;
+                    goto fail;
+                }
+                *h += effective_home;
+                *a += away.points_tenths;
+            }
             status = standings_record_scored_match(result->standings,
                       f.home, f.away, record->result.home_goals,
                       record->result.away_goals);
@@ -289,26 +395,55 @@ int season_resolve_with_options(const competition_t *competition,
                                  (int64_t)entry->goal_stats.goals_against;
     }
     LB_PROFILE_BEGIN(LEADERBOARD_PROFILE_RANKING);
-    if (options->ranking_backend == SEASON_RANKING_AVL) {
-        status = sort_ranks_avl(result->ranks, n);
-        if (status != 0) {
-            LB_PROFILE_END(LEADERBOARD_PROFILE_RANKING);
-            goto fail;
+    if (policy != NULL) {
+        keys = leaderboard_alloc_calloc(n, sizeof(*keys));
+        if (keys == NULL) { status = -ENOMEM; goto ranking_done; }
+        for (size_t i = 0U; i < n; ++i) {
+            status = scalar_key_create(result, &result->ranks[i], policy, &keys[i]);
+            if (status != 0) goto ranking_done;
         }
+    }
+    if (options->ranking_backend == SEASON_RANKING_AVL) {
+        status = sort_ranks_avl(result->ranks, n, keys);
+        if (status != 0) goto ranking_done;
     } else {
-        sort_ranks(result->ranks, n);
+        sort_ranks(result->ranks, n, keys);
     }
     for (size_t i = 0U; i < n; ++i) {
-        if (i > 0U && sporting_tie(&result->ranks[i-1U], &result->ranks[i]))
+        if (i > 0U && sporting_cmp(&result->ranks[i-1U], &result->ranks[i], keys) == 0)
             result->ranks[i].sporting_rank = result->ranks[i-1U].sporting_rank;
         else result->ranks[i].sporting_rank = (uint32_t)(i + 1U);
     }
+ranking_done:
     LB_PROFILE_END(LEADERBOARD_PROFILE_RANKING);
+    if (status != 0) goto fail;
+    free(keys);
     *out = result;
     return 0;
 fail:
+    free(keys);
     season_resolution_destroy(result);
     return status;
+}
+
+int season_resolve_with_options(const competition_t *competition,
+                                const calendar_t *selected_calendar,
+                                const match_rules_t *rules,
+                                const season_resolution_options_t *options,
+                                season_resolution_t **out) {
+    return resolve(competition, selected_calendar, rules, options, NULL, out);
+}
+
+int season_resolve_with_policy(const competition_t *competition,
+                               const calendar_t *selected_calendar,
+                               const match_rules_t *rules,
+                               const season_resolution_options_t *options,
+                               const sporting_policy_t *policy,
+                               season_resolution_t **out) {
+    if (out == NULL) return -EINVAL;
+    *out = NULL;
+    if (policy == NULL) return -EINVAL;
+    return resolve(competition, selected_calendar, rules, options, policy, out);
 }
 
 int season_resolve(const competition_t *competition,
@@ -344,6 +479,21 @@ int season_resolution_rank_at(const season_resolution_t *r, size_t position,
     if (r == NULL || out == NULL) return -EINVAL;
     if (position >= r->team_count) return -ERANGE;
     *out = r->ranks[position];
+    return 0;
+}
+int season_resolution_fantasy_totals_at(const season_resolution_t *r,
+                                       size_t position,
+                                       season_fantasy_totals_t *out) {
+    if (r == NULL || out == NULL) return -EINVAL;
+    if (position >= r->team_count) return -ERANGE;
+    if (r->adjusted_totals == NULL) return -ENOTSUP;
+    const season_rank_entry_t *entry = &r->ranks[position];
+    const season_fantasy_totals_t totals = {
+        entry->fantasy_total_tenths,
+        r->adjusted_totals[entry->team_index],
+        ranking_fantasy_total(r, entry)
+    };
+    *out = totals;
     return 0;
 }
 int season_resolution_team_uuid_at(const season_resolution_t *r,
