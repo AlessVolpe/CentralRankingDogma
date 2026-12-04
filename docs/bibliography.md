@@ -37,3 +37,7 @@ Fantacalcio (n.d.). *Crea una competizione a calendario*. Leghe Fantacalcio offi
 ## Fantacalcio (n.d.), private leagues
 
 Fantacalcio (n.d.). *Regolamento Fantacalcio leghe private*, sections 11 and 13. [Source](https://www.fantacalcio.it/regolamenti/leghe-private). Accessed 2026-12-04. Citation key: `fantacalcioPrivateLeagues`.
+
+## FIGC (2026)
+
+Federazione Italiana Giuoco Calcio (2026). *Comunicato Ufficiale n. 244/A: deroga all'art. 51 NOIF, determinazione classifica Campionato Serie A 2026/2027*. Published 27 May 2026. [Source](https://files.figc.it/version/c%3AZmUzYzk0MzUtMzU0Zi00%3AYTk3YzZiZGEtYmExYi00/244%20-%20Deroga%20art.%2051%20NOIF%20-%20Determinazione%20classifica%20Campionato%20Serie%20A%20ss%202026%20-%202027.pdf). Citation key: `figc2026Classification`.

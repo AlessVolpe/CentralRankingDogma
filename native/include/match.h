@@ -14,7 +14,7 @@ extern "C" {
 #endif
 
 typedef struct match_rules {
-    uint32_t goal_thresholds_tenths[8]; /* first exactly 660; strictly rising */
+    uint32_t goal_thresholds_tenths[8]; /* positive, strictly rising; legacy first 660 */
     uint32_t post_eighth_step_tenths; /* strictly positive */
     bool limit_victory_enabled;
     uint32_t limit_victory_max_gap_tenths;
@@ -49,7 +49,7 @@ int match_rules_default(match_rules_t *out);
 int match_rules_uniform(uint32_t step_through_eighth_tenths,
                         uint32_t post_eighth_step_tenths,
                         match_rules_t *out);
-/* Enforces valid thresholds and enabled modifier options. */
+/* Legacy validation: requires first threshold 660. */
 int match_rules_validate(const match_rules_t *rules);
 /* Home bonus applies before goals and match corrections, without changing
  * the raw fantasy scores stored in match_result_t. Scored home overflow
@@ -60,6 +60,25 @@ int match_resolve_scores(const match_rules_t *rules,
                          uint32_t home_score_tenths,
                          uint32_t away_score_tenths,
                          match_result_t *out);
+
+/* Configurable first threshold, positive intervals. The constructor leaves
+ * out unchanged on -EINVAL or -EOVERFLOW. Legacy constructors still require
+ * 660 and preserve their historical return codes. */
+int match_rules_uniform_from(uint32_t first_tenths, uint32_t step_tenths,
+                             uint32_t after_eight_tenths, match_rules_t *out);
+int match_rules_validate_configurable(const match_rules_t *rules);
+/* Resolve using the configurable threshold domain; raw result fields remain
+ * intrinsic. All failure paths leave *out unchanged. */
+int match_resolve_scores_configurable(const match_rules_t *rules,
+                                      uint32_t home_score_tenths,
+                                      uint32_t away_score_tenths,
+                                      match_result_t *out);
+/* Compute the same checked effective home score used by match resolution.
+ * Supply rules for this particular round (disable home advantage for any
+ * excluded cycle before calling). Does not apply goal corrections or infer
+ * schedule position. Uses configurable validation; output unchanged on error. */
+int match_effective_home_score(const match_rules_t *rules,
+                               uint32_t intrinsic_home_tenths, uint32_t *out);
 
 #ifdef __cplusplus
 }

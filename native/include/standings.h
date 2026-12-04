@@ -10,12 +10,13 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "competition.h"
+#include "sporting_policy.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* This result refers to a single team's outcome, not fantasy-point totals. */
+/* Outcome identifiers, not configurable championship awards or fantasy points. */
 typedef enum standings_result {
     STANDINGS_LOSS = 0,
     STANDINGS_DRAW = 1,
@@ -24,7 +25,7 @@ typedef enum standings_result {
 
 typedef struct standing_entry {
     team_index_t team_index;
-    uint32_t championship_points; /* exactly 3 * wins + draws */
+    uint32_t championship_points; /* configured win/draw/loss awards */
     uint32_t wins;
     uint32_t draws;
     uint32_t losses;
@@ -46,6 +47,12 @@ typedef struct standings_goal_stats {
  * Accepts partially completed competition snapshots. All allocations are
  * owned by standings_t. Returns 0 or negative errno; *out=NULL on failure. */
 int standings_create(const competition_t *competition, standings_t **out);
+/* Same ownership and failure contract as standings_create, with a required
+ * award configuration copied by value. Any uint32_t awards are valid.
+ * standings_create selects the legacy 3/1/0 awards. */
+int standings_create_with_points(const competition_t *competition,
+                                 const championship_points_t *points,
+                                 standings_t **out);
 void standings_destroy(standings_t *standings);
 size_t standings_team_count(const standings_t *standings);
 
@@ -60,12 +67,13 @@ int standings_entry_for_uuid(const standings_t *standings,
                              const char *uuid_text, standing_entry_t *out);
 
 /* Reuse a collection for the next calendar simulation, leaving its team
- * identities intact. NULL is allowed. */
+ * identities and configured awards intact. NULL is allowed. */
 void standings_reset(standings_t *standings);
 
 /* Increment one team's match result. No opponent relationship is inferred;
  * prefer standings_record_match() for a two-team result. Successful updates
- * keep championship_points == 3*wins + draws. Overflow leaves state intact.
+ * preserve the configured win/draw/loss point identity (3/1/0 by default).
+ * Overflow leaves state intact.
  * Invalid input/result: -EINVAL; invalid index: -ERANGE; overflow: -EOVERFLOW. */
 int standings_record_result(standings_t *standings, team_index_t team_index,
                             standings_result_t result);

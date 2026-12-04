@@ -111,6 +111,7 @@ add_library(crd_fault_test STATIC
     ${PROJECT_SOURCE_DIR}/native/src/ranking/ranking.c
     ${PROJECT_SOURCE_DIR}/native/src/domain/team.c
     ${PROJECT_SOURCE_DIR}/native/src/domain/competition.c
+    ${PROJECT_SOURCE_DIR}/native/src/domain/sporting_policy.c
     ${PROJECT_SOURCE_DIR}/native/src/domain/standings.c
     ${PROJECT_SOURCE_DIR}/native/src/calendar/calendar.c
     ${PROJECT_SOURCE_DIR}/native/src/calendar/calendar_shuffle.c
@@ -243,7 +244,7 @@ add_test(NAME ranking_batch_example COMMAND crd_ranking_batch)
 # Standalone ISO C11 translation units for installed public headers.
 # In contrast to a combined include test, this also catches missing headers.
 foreach (header IN ITEMS
-        central_ranking_dogma bostree commons hashmap_base hashmap_typed mtwister team competition standings calendar ranking match season_resolution monte_carlo)
+        central_ranking_dogma bostree commons hashmap_base hashmap_typed mtwister team competition standings sporting_policy calendar ranking match season_resolution monte_carlo)
     add_library(header_c11_${header} OBJECT contracts/test_public_header_c11.c)
     target_include_directories(header_c11_${header} PRIVATE ${PROJECT_SOURCE_DIR}/native/include)
     target_compile_definitions(header_c11_${header} PRIVATE
@@ -294,6 +295,12 @@ crd_apply_dev_options(test_standings)
 set_target_properties(test_standings PROPERTIES C_EXTENSIONS OFF)
 add_test(NAME standings_contract COMMAND test_standings)
 
+add_executable(test_sporting_policy contracts/test_sporting_policy.c)
+target_link_libraries(test_sporting_policy PRIVATE CentralRankingDogma::central_ranking_dogma)
+crd_apply_dev_options(test_sporting_policy)
+set_target_properties(test_sporting_policy PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME sporting_policy_contract COMMAND test_sporting_policy)
+
 # White-box overflow plus deterministic allocation-failure rollback.
 add_executable(test_standings_failures adversarial/test_standings_failures.c)
 target_include_directories(test_standings_failures PRIVATE
@@ -303,6 +310,15 @@ target_link_libraries(test_standings_failures PRIVATE crd_fault_test)
 crd_apply_dev_options(test_standings_failures)
 set_target_properties(test_standings_failures PROPERTIES C_EXTENSIONS OFF)
 add_test(NAME standings_failure_contract COMMAND test_standings_failures)
+
+add_executable(test_configurable_standings adversarial/test_configurable_standings.c)
+target_include_directories(test_configurable_standings PRIVATE
+    ${PROJECT_SOURCE_DIR}/native/include ${PROJECT_SOURCE_DIR}/native/src/internal)
+target_compile_definitions(test_configurable_standings PRIVATE CRD_TEST_ALLOCATION_FAULTS)
+target_link_libraries(test_configurable_standings PRIVATE crd_fault_test)
+crd_apply_dev_options(test_configurable_standings)
+set_target_properties(test_configurable_standings PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME configurable_standings_contract COMMAND test_configurable_standings)
 
 # 3.0.12: fixture permutations and strict rematch cooldown.
 add_executable(test_calendar contracts/test_calendar.c)
@@ -336,6 +352,12 @@ target_link_libraries(test_match PRIVATE CentralRankingDogma::central_ranking_do
 crd_apply_dev_options(test_match)
 set_target_properties(test_match PROPERTIES C_EXTENSIONS OFF)
 add_test(NAME match_contract COMMAND test_match)
+
+add_executable(test_configurable_match contracts/test_configurable_match.c)
+target_link_libraries(test_configurable_match PRIVATE CentralRankingDogma::central_ranking_dogma)
+crd_apply_dev_options(test_configurable_match)
+set_target_properties(test_configurable_match PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME configurable_match_contract COMMAND test_configurable_match)
 
 add_executable(test_season_resolution contracts/test_season_resolution.c)
 target_link_libraries(test_season_resolution PRIVATE CentralRankingDogma::central_ranking_dogma)

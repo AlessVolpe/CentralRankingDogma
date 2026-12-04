@@ -1,8 +1,9 @@
 # Leghe Fantacalcio compatibility: sporting-policy evidence and test plan
 
-**Status:** public documentation reviewed 2026-12-04; platform observations and
-provider support confirmation pending. No private league was accessed and no
-support request has been submitted. This record concerns calendar-based
+**Status:** public documentation reviewed 2026-12-04; maintainer supplied
+provider domain clarifications on 2026-12-04. Independent platform observations
+and provider support confirmation remain pending. No private league was
+accessed during this review; no provider support response is recorded. This record concerns calendar-based
 head-to-head championships, not every provider competition format.
 
 ## Evidence and boundaries
@@ -18,26 +19,56 @@ for classifica avulsa, explicitly not direct-encounter goals. The
 configurable first threshold (default 66), subsequent bands, inclusive
 victory/draw limitation and the optional AUTOGOAL rule.
 
-| Feature | Public evidence | CRD 3.2.0 target / remaining uncertainty |
+| Feature | Public evidence | Candidate CRD profile / evidence boundary |
 | --- | --- | --- |
-| Championship points | Configurable win/draw/loss | General uint32 awards; actual UI limits unknown |
-| First threshold | Configurable | Positive integer tenths; provider range/precision unknown |
-| Goal bands | Constant, decreasing intervals or individually defined | Eight thresholds plus fixed later interval; verify provider tail behavior |
+| Championship points | Configurable win/draw/loss | Maintainer: integer increments, no required award order, including reverse scoring; negative acceptance and exact bounds unverified |
+| First threshold | Configurable | Maintainer: 0.5 increments; general CRD uses positive tenths; exact bounds unverified |
+| Goal bands | Constant, decreasing intervals or individually defined | Maintainer: 0.5 increments; eight thresholds plus fixed later interval in CRD; verify provider tail behavior |
 | Victory/draw limitations | Inclusive gap predicates, optional below-threshold cases | Existing semantics; verify boundary observations |
-| Home advantage | Configurable; final group exclusion described | Existing cycle rule; check partial final cycles and score basis |
-| Overall ranking | Ordered criteria after points ties | Provider-shaped subset: points first; direction and complete tie behavior need observation |
-| Head-to-head | Direct-encounter championship points, not goals | Group membership, recursion, unequal counts, prefix and award configuration unverified |
+| Home advantage | Configurable; guide offers final-group exclusion for odd cycle counts | Maintainer: 0.5 increments, applies if enabled, respects exclusion even in incomplete final cycle; cumulative fantapunti include bonus |
+| Overall ranking | Ordered criteria after points ties | Points first; maintainer confirms shared sporting rank after all criteria; independent observation pending |
+| Head-to-head | Direct-encounter championship points, not goals | Maintainer: remaining tied group, no recursion, final championship only; raw points model, unequal completed-schedule counts and provider output need observation |
 | AUTOGOAL | Separate optional correction | Not implemented; require disabled |
 | Administrative awards, penalties, forfeits, ghost teams, byes | Outside supported model | Excluded, not silently approximated |
 
-A general policy can execute even if its provider compatibility is unknown.
-Provider-shaped means championship points first and only the documented
-criterion names. It is not a certification of a provider algorithm, supported
-numerical ranges, schedule equivalence, or equality of actual results.
-Provider-shaped execution uses the general CRD semantics unless a future
-explicitly versioned and verified profile is defined. FDS must distinguish
-native executability from provider equivalence; an unresolved provider-specific
-semantics claim cannot be promoted merely because a native request succeeds.
+### Regulatory context and maintainer clarifications
+
+[FIGC (2026)](../bibliography.md#figc-2026), official communication 244/A,
+27 May 2026, describes the 2026/27 Serie A mini-table for tied teams: points
+from mutual encounters, their goal difference, overall goal difference,
+overall goals scored and finally lots. The regulation also contains special
+playoff rules. This establishes a regulatory analogy, not provider code:
+Fantacalcio specifies only direct-encounter points for its selectable
+classifica avulsa criterion. FIGC does not establish Fantacalcio's group
+refinement, provisional ranking or numeric options.
+
+The project maintainer's domain clarifications (2026-12-04) are design input,
+not independently reproduced platform observations:
+
+- When head-to-head follows other criteria, use only the remaining tied teams.
+- Apply it once; proceed to the next criterion rather than recomputing.
+- Apply it only at the end of the championship. A deep complete tie is a tie.
+- First threshold, goal intervals and home advantage change in increments of
+  half a fantasy point; championship awards change by integers. Award ordering
+  is not restricted (reverse Fantacalcio is possible).
+- Applicable home bonus is included in cumulative fantasy points, and final
+  cycle exclusion also covers an incomplete final cycle.
+
+The guide offers final-cycle exclusion for odd cycle counts; the general CRD
+flag remains explicit, without imposing provider UI availability rules. Do not
+claim equivalence for settings that the provider does not expose.
+
+The maintainer's report does not establish negative award acceptance, all UI
+bounds, victory/draw gap precision or the provider's post-eighth behavior.
+The candidate profile uses the nonnegative CRD domain, half-point increments
+for the specified fields, points first, `home_adjusted` and
+`completed_season_only`. It uses raw direct-encounter points per the public
+criterion description and no implicit goal criteria. The raw-points behavior
+with unequal encounter counts in a *completed* schedule needs observation.
+Do not claim provider compatibility merely because a general native request
+succeeds; actual numerical bounds, modifier/schedule equivalence, displayed
+ranks and supported settings still require evidence. AUTOGOAL must be off.
+The FDS adapter must distinguish native executability from provider equivalence.
 
 ## Independent synthetic expectations
 
@@ -118,6 +149,39 @@ rank 2, and B ranks fourth. Normalization would instead place B second
 (3/2 versus 4/3), with C and D sharing rank 3. This distinguishes the raw
 points rule from encounter-normalized alternatives.
 
+For `completed_season_only` with rounds five and six pending, skip head-to-head:
+A ranks first and B, C and D share rank 2. If the same four rounds constitute
+the *entire* scheduled championship (one complete cycle and one partial
+cycle), all scores are FINAL and the criterion becomes active. General CRD
+then expects A, C/D, B with ranks 1,2,2,4. The completed-schedule variant is
+needed to distinguish provider raw points from normalization without confusing
+the result with the provider's provisional head-to-head gate.
+
+### Case D: intrinsic versus home-adjusted cumulative totals
+
+Use Case A's three-round fixture orientations with every intrinsic score 660,
+3/1/0 awards, standard thresholds, a home bonus of 20 tenths, and no other
+modifiers. Each match has one goal per side (660 and 680 are in the same band),
+so every team earns three championship points. Reverse every fixture orientation
+in a second calendar, retaining each team's observations by round.
+
+| Team | Intrinsic total | Adjusted original | Adjusted reversed |
+| --- | ---: | ---: | ---: |
+| A | 1980 | 2040 | 1980 |
+| B | 1980 | 2020 | 2000 |
+| C | 1980 | 2000 | 2020 |
+| D | 1980 | 1980 | 2040 |
+
+With `[championship_points, fantasy_total]`, intrinsic ranks are all 1 in
+both calendars; home-adjusted ranks are A,B,C,D and D,C,B,A respectively.
+A separate four-round schedule appends round four B–A and D–C, with the same
+intrinsic scores and final-cycle bonus exclusion enabled. Round four receives
+no bonus, so completed intrinsic totals are 2640 each and adjusted totals
+are 2700,2680,2660,2640 respectively. When round four is pending, the first
+three rounds retain their bonuses because exclusion uses the entire scheduled
+round count, not the current finalized prefix. These are native arithmetic
+and ranking expectations, not claims about provider-generated calendars.
+
 ### Additional discriminating tests
 
 - Repeated and opposite-orientation fixtures, arbitrary awards and draws:
@@ -130,37 +194,34 @@ points rule from encounter-normalized alternatives.
   689,690 yield 0,1,1,2 base goals. Compare inclusive modifier boundaries,
   home bonus and final-cycle exclusion against independent expectations.
 - Nondefault awards: for 2 wins, 1 draw, 1 loss and awards 2/1/1, the total
-  is six. Zero and maximum awards are general CRD numerical tests, not
-  evidence of provider UI acceptance.
+  is six. For 0/1/3, a loss gives three, a win gives zero, and a draw gives one.
+  Zero and maximum awards are general CRD numerical tests, not evidence of
+  provider UI acceptance. Check half-point settings without restricting
+  general tenths precision.
 
 ## Provider support and observation protocol
 
 The official [Leghe support page](https://leghe.fantacalcio.it/contatti)
-provides a message/support route. A maintainer can ask the questions below
-in Italian. Record the date, exact question and answer, public or permitted
+provides a message/support route. A maintainer can ask the remaining questions below
+in Italian if further clarification is necessary. Record the date, exact question and answer, public or permitted
 citation and provider version/season if known. Do not equate lack of a reply
 with agreement. No credentials, real team names or private league data should
 be committed. Do not automate access to unauthorized accounts or modify an
 active league solely to produce evidence.
 
-Questions for the provider:
+Remaining questions for support or authorized observation:
 
-1. If fantasy total precedes classifica avulsa, does the mini-table contain
-   all teams tied on championship points or only teams still tied after
-   previous criteria? Case A gives differing expected results.
-2. If classifica avulsa separates some but not all teams, is it reapplied to
-   the remaining subgroup or is the next selected criterion used? Case B
-   gives differing expected results.
-3. Are internal encounters counted by raw configured championship awards or
-   normalized by meetings? Are incomplete seasons and unequal counts treated
-   differently? Is the mini-table computed before all pairings are completed?
-   Case C distinguishes raw and normalized points.
-4. What happens when no direct meetings have occurred, or all selected
-   criteria remain equal? Is display ordering also a sporting tie-break?
-5. What award, threshold and band values and decimal precision are allowed?
-   How are goals beyond the last configured band calculated? Does last-group
-   home bonus exclusion also cover an incomplete group? Are aggregate
-   fantasy totals before or after home advantage?
+1. Does a completed championship with unequal internal encounter counts use
+   raw configured awards (including nonstandard awards), rather than a
+   normalized average? Test the completed variant of Case C.
+2. Are negative outcome awards permitted? What are the exact numerical input
+   limits, and precision for victory/draw gap modifiers and the post-eighth
+   goal interval? Do not infer this from reverse scoring.
+3. Confirm the provider's goal-band tail behavior and exact modifier boundaries,
+   including below-threshold cases with AUTOGOAL disabled.
+4. Independently confirm the maintainer's reported group refinement, completed
+   championship gate, sporting ties and cumulative bonus behavior with Cases
+   A–D and suitable authorized observations.
 
 If authorized test observations become available, record complete settings,
 raw score basis, selected criteria, directed fixtures, resolved matchdays,
@@ -169,6 +230,6 @@ calculated predictions with observed provider output; distinguish display
 order from sporting rank. Use controlled synthetic/authorized examples and
 retain only appropriately licensed or permissioned anonymized evidence.
 A support answer can clarify documented semantics but is not a substitute for
-runtime observations. PR 4 implements the accepted general mini-table model;
+runtime observations. PRs 3–4 implement both explicit total bases and head-to-head scopes;
 PR 7 records observed provider agreement and discrepancies. Any unresolved
 provider-specific case remains unverified, not silently assumed equivalent.

@@ -10,14 +10,14 @@ To compare championship outcomes under constrained fixture permutations, the sam
 
 ## 2. Mathematical model
 
-Let $s\in\{0,\ldots,2^{32}-1\}$ denote a finalized, nonnegative fantasy score in tenths. Define strictly increasing integer thresholds $T_1=660<T_2<\cdots<T_8$ and a positive post-eighth interval $\Delta_9$.
+Let $s\in\{0,\ldots,2^{32}-1\}$ denote a finalized, nonnegative fantasy score in tenths. Define strictly increasing integer thresholds $1\le T_1<T_2<\cdots<T_8\le 2^{32}-1$ and a positive post-eighth interval $\Delta_9$. The configurable native interface accepts this domain; legacy functions and wire 1.0 require $T_1=660$.
 
 ```math
 G(s)=\sum_{j=1}^{8}\mathbf{1}[s\ge T_j]
 +\mathbf{1}[s\ge T_8]\left\lfloor\frac{s-T_8}{\Delta_9}\right\rfloor.
 ```
 
-For the default league, $(T_1,\ldots,T_8)=(660,700,740,780,820,860,900,940)$ and $\Delta_9=40$. In particular $G(659)=0$, $G(660)=1$, $G(940)=8$, $G(979)=8$, and $G(980)=9$. Configurations for other leagues may have irregular $T_2,\ldots,T_8$ and a different $\Delta_9$. The first threshold must remain 660.
+For the default league, $(T_1,\ldots,T_8)=(660,700,740,780,820,860,900,940)$ and $\Delta_9=40$. In particular $G(659)=0$, $G(660)=1$, $G(940)=8$, $G(979)=8$, and $G(980)=9$. Configurations for other leagues may have irregular $T_2,\ldots,T_8$ and a different $\Delta_9$. The legacy first threshold must remain 660; PR 2 adds an explicit configurable-threshold interface.
 
 For historical raw scores $(s_h,s_a)$ and a configured home bonus $b\ge 0$, use effective scores $s_h^*=s_h+b$ and $s_a^*=s_a$, rejecting unsigned overflow. Define $s_+=\max(s_h^*,s_a^*)$, $s_-=\min(s_h^*,s_a^*)$, $\delta=s_+-s_-$, and base goals $g_+=G(s_+)$, $g_-=G(s_-)$. The higher-scoring side is unambiguous when $s_h^*\ne s_a^*$. Disabling the bonus sets $b=0$.
 
@@ -28,13 +28,13 @@ Both gap thresholds are in integer tenths, inclusive. The predicates are disjoin
 
 ## 3. Algorithm and design
 
-The implementation performs eight threshold comparisons, then integer division above $T_8$. A single `match_result_t` retains the original unmodified scores, adjusted goals, and a `match_adjustment_t` value identifying the correction. `match_rules_default` and `match_rules_uniform` provide explicit reproducible profiles; alternative nonuniform thresholds can be assigned and checked using `match_rules_validate`. The season resolver suppresses home advantage on the last scheduling cycle if that flag is enabled, including an incomplete final cycle.
+The implementation performs eight threshold comparisons, then integer division above $T_8$. A single `match_result_t` retains the original unmodified scores, adjusted goals, and a `match_adjustment_t` value identifying the correction. `match_rules_default` and `match_rules_uniform` provide explicit reproducible profiles; alternative nonuniform thresholds can be assigned and checked using `match_rules_validate_configurable` (or `match_rules_validate` for legacy configurations). The season resolver suppresses home advantage on the last scheduling cycle if that flag is enabled, including an incomplete final cycle. The new `match_effective_home_score` helper uses the same checked home-score arithmetic as the scorer; its caller supplies already selected round-effective rules. It does not infer a scheduling cycle.
 
 The input score must already be FINAL. The low-level function intentionally accepts numeric values rather than a `fantasy_score_t`: it cannot silently interpret PENDING as an observation. The season resolver is responsible for status validation.
 
 ## 4. Invariants and correctness
 
-**Threshold monotonicity.** Since $T_{j+1}>T_j$ and $\Delta_9>0$, $G$ is nondecreasing. For each threshold $T_j$ with $j\le8$, crossing the boundary changes the corresponding indicator from zero to one; for $s\ge T_8$ each $\Delta_9$ tenths adds exactly one subsequent goal. Under the validated public `uint32_t` score domain, the maximum goal count fits `uint32_t` because at least 660 tenths are required for the first goal and every further interval is positive.
+**Threshold monotonicity.** Since $T_{j+1}>T_j$ and $\Delta_9>0$, $G$ is nondecreasing. For each threshold $T_j$ with $j\le8$, crossing the boundary changes the corresponding indicator from zero to one; for $s\ge T_8$ each $\Delta_9$ tenths adds exactly one subsequent goal. Positive strictly increasing integer thresholds imply $T_8\ge8$ and $G(s)\le s$, so base goals fit `uint32_t` even at the minimum threshold. The configurable scorer checks goal adjacency by subtraction and checks a correction increment before writing it.
 
 **Conditional orientation symmetry.** With home advantage disabled, exchanging input home and away scores exchanges the two result goal values without affecting their multiset or correction kind. With an active home bonus, exchanging the teams can change goals and the resulting outcome. Orientation is therefore significant in canonical schedule identity.
 
@@ -48,11 +48,13 @@ With exactly eight configurable thresholds, goal conversion and optional correct
 
 ## 6. Public C11 interface and ownership
 
-[`include/match.h`](../../native/include/match.h) exposes `match_rules_t`, `match_result_t`, `match_rules_default`, `match_rules_uniform`, `match_rules_validate`, and `match_resolve_scores`. All inputs are borrowed and read-only; the returned result is copied into caller memory. Errors are `-EINVAL` for invalid arguments or configurations. Uniform-profile constructors also reject threshold arithmetic that cannot be represented. No global state exists.
+[`include/match.h`](../../native/include/match.h) exposes `match_rules_t`, `match_result_t`, `match_rules_default`, `match_rules_uniform`, `match_rules_validate`, and `match_resolve_scores`. All inputs are borrowed and read-only; the returned result is copied into caller memory. Errors are `-EINVAL` for invalid arguments or configurations. Uniform-profile constructors also reject threshold arithmetic that cannot be represented. PR 2 adds `match_rules_uniform_from`, `match_rules_validate_configurable`, `match_resolve_scores_configurable` and `match_effective_home_score`. The new constructor reports `-EOVERFLOW` for unrepresentable thresholds; the legacy constructor retains `-EINVAL`. Home-score overflow is `-EOVERFLOW` in either scorer. All value outputs remain unchanged on failure. No global state exists. See [sporting policy](sporting-policy.md) for the future season integration.
 
 ## 7. Verification
 
 [`test_match.c`](../../tests/contracts/test_match.c) covers boundary-adjacent values at every default threshold, goals nine through eleven, configurable post-eighth intervals, irregular bands, invalid rule profiles, equal-score immunity, both correction predicates and their below-threshold flags, operand exchange, and error-atomic output. The [historical ten-team regression](../../tests/contracts/test_season_resolution.c) supplies independent fixture-level expectations for the first eight completed rounds. It contains no scores above the eighth goal; post-eighth behavior is tested synthetically and is specified by the league-settings screenshot, **not** inferred from the workbook.
+
+The [configurable match contract](../../tests/contracts/test_configurable_match.c) additionally exercises positive configurable thresholds, extreme integer boundaries, shared home-score arithmetic, correction predicates and legacy/configurable agreement on a fixed score grid.
 
 ## 8. Limitations
 
