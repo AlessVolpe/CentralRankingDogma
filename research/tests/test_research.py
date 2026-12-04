@@ -61,6 +61,21 @@ def test_incomplete_or_duplicate_observation(tmp_path: Path) -> None:
         load_batch(observation, summary)
 
 
+@pytest.mark.parametrize("column, target", [
+    ("intrinsic_fantasy_total_tenths", "observation"),
+    ("home_adjusted_fantasy_total_tenths", "observation"),
+    ("policy_aware", "summary"),
+])
+def test_legacy_analysis_rejects_policy_aware_csv(tmp_path: Path, column: str, target: str) -> None:
+    observation, summary = make_batch(tmp_path)
+    path = observation if target == "observation" else summary
+    frame = pd.read_csv(path)
+    frame[column] = 1
+    frame.to_csv(path, index=False)
+    with pytest.raises(ValueError, match="policy-aware CSV"):
+        load_batch(observation, summary)
+
+
 def test_tie_aware_kendall_and_bootstrap() -> None:
     assert kendall_tie_aware(np.array([1, 1, 3]), np.array([1, 1, 3])) == pytest.approx(1)
     assert kendall_tie_aware(np.array([1, 1]), np.array([1, 1])) is None

@@ -27,6 +27,16 @@ iterations as independent observations. CI checks correctness and schema
 consistency, not timing thresholds. See the experiment for reproduction
 commands, assumptions and limitations.
 
+## Milestone 3.2.0 policy-aware batches
+
+The [native Monte Carlo contract](../docs/reference/monte-carlo.md) now supports
+explicit sporting policies, effective configuration provenance and two distinct
+fantasy totals. Its finite six-calendar control verifies aggregation under
+standard and reverse awards. This is native correctness evidence, not a new
+performance or representativeness study. The existing 3.1.2 CSV analyzer
+rejects the new format rather than pooling policy-distinct experiments; see
+[policy experimental controls](../docs/research/methodology.md#policy-as-an-experimental-factor-320).
+
 ## Data provenance and privacy
 
 1. **Synthetic**: `crd-season-experiment 8|10|12 ...` generates fixed,

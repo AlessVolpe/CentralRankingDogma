@@ -94,9 +94,12 @@ ranks and UUID order remains presentation only.
 Basic and advanced views, nullable zero-sample estimates, partial-completion
 statuses, per-team rank frequencies and statistical denominators retain v1
 semantics. The v1 CSV format and intrinsic total semantics remain unchanged.
-For v2 observations, specify and test a versioned CSV representation in PR 6
-that includes both totals, with the existing fantasy-points column identifying
-the selected basis. Bind the CSV to the complete effective configuration in
+PR 5 implements native policy-aware observation CSV with appended
+`intrinsic_fantasy_total_tenths` and `home_adjusted_fantasy_total_tenths`;
+`fantasy_points_tenths` is the selected ranking total. The policy-aware
+native summary has a `policy_aware` marker. PR 6 must explicitly specify and
+test the v2 transport representation using the native policy-aware batch API
+and preserve the existing wire 1.0 CSV shape. Bind the CSV to the complete effective configuration in
 application provenance; never interpret an adjusted column as intrinsic. Do not echo
 rules/policy in v1 results or add them to the policy-independent generated
 calendar replay recipe. For new research, the application must record the

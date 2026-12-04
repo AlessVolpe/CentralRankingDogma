@@ -59,6 +59,16 @@ typedef struct monte_carlo_team_stats {
     double mean_goal_difference;
 } monte_carlo_team_stats_t;
 
+/* Effective native configuration; not a complete experiment identity.
+ * policy_aware distinguishes the additive resolver/CSV contract from legacy
+ * resolution (which does not accumulate home-adjusted totals). */
+typedef struct monte_carlo_configuration {
+    match_rules_t rules;
+    monte_carlo_options_t options;
+    sporting_policy_t policy;
+    bool policy_aware;
+} monte_carlo_configuration_t;
+
 typedef struct monte_carlo_result monte_carlo_result_t;
 
 /* Defaults: 1000 duplicate-inclusive independent draws, 1000 attempts,
@@ -85,6 +95,30 @@ int monte_carlo_run(const competition_t *competition,
                     void *progress_context,
                     monte_carlo_result_t **out);
 
+/* Required non-NULL competition, rules, options, policy and out. Snapshots
+ * all configuration values before baseline resolution. The baseline and every
+ * accepted draw use this same explicit policy and configurable rules.
+ * Same completion/error semantics as monte_carlo_run; an error invalidates
+ * the entire batch and any observation CSV. On successful return, flushes
+ * the optional observation stream (without taking ownership).
+ * Policy-aware CSV keeps fantasy_points_tenths as the selected ranking total
+ * and appends intrinsic_fantasy_total_tenths, home_adjusted_fantasy_total_tenths.
+ * Legacy CSV is unchanged. Record the effective configuration separately. */
+int monte_carlo_run_with_policy(const competition_t *competition,
+                                const match_rules_t *rules,
+                                const monte_carlo_options_t *options,
+                                const sporting_policy_t *policy,
+                                FILE *observation_csv,
+                                monte_carlo_progress_fn progress,
+                                void *progress_context,
+                                monte_carlo_result_t **out);
+
+/* Copies effective configuration, including legacy defaults when applicable.
+ * Unused policy criterion slots have no semantic meaning. NULL arguments
+ * return -EINVAL without changing the value output. No borrowed pointers. */
+int monte_carlo_result_configuration(const monte_carlo_result_t *result,
+                                     monte_carlo_configuration_t *out);
+
 void monte_carlo_result_destroy(monte_carlo_result_t *result);
 monte_carlo_completion_t monte_carlo_result_completion(const monte_carlo_result_t *result);
 size_t monte_carlo_result_requested(const monte_carlo_result_t *result);
@@ -110,7 +144,10 @@ int monte_carlo_result_rank_frequency(const monte_carlo_result_t *result,
 /* Borrowed read-only baseline, valid for result's lifetime. */
 const season_resolution_t *monte_carlo_result_baseline(const monte_carlo_result_t *result);
 /* Summary CSV includes metadata, baseline position, per-team descriptive
- * statistics and columns for all possible sporting ranks. Caller owns stream. */
+ * statistics and columns for all possible sporting ranks. Policy-aware results
+ * append a policy_aware column (1) and flush on success; callers must retain
+ * the complete configuration separately. Legacy format/flush behavior is
+ * unchanged. Caller owns stream. */
 int monte_carlo_write_summary_csv(const monte_carlo_result_t *result, FILE *stream);
 
 #ifdef __cplusplus

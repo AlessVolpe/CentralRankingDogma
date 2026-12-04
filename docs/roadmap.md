@@ -21,7 +21,7 @@ This file is the **canonical documentation status ledger**, not a package releas
 | `3.1.2` | Ranking integration and scientific evaluation | Implemented in current source; scoped synthetic evidence verified (PR #23) | [Details](milestones/3.1.2.md) |
 | `3.1.3` | External integration contract and JSON CLI | Implemented in master; independent Python consumer and Linux installation merged (PR #27) | [Details](milestones/3.1.3.md) |
 | `3.1.4` | Central Ranking Dogma identity migration and repository maintenance | Implemented; PRs #28–#30 and #32 merged; v3.1.4 released | [Details](milestones/3.1.4.md) |
-| `3.2.0` | Configurable sporting policy and provider compatibility | PRs #34–#36 merged; PR 4 implements head-to-head and records a scoped pilot; batch integration and independent provider verification pending | [Details](milestones/3.2.0.md) |
+| `3.2.0` | Configurable sporting policy and provider compatibility | PRs #34–#37 merged; PR 5 integrates policy-aware native batches; wire 2.0 and independent provider verification pending | [Details](milestones/3.2.0.md) |
 
 ## Evidence and change policy
 
