@@ -32,6 +32,6 @@ The root CMake project delegates native targets to `native/CMakeLists.txt`, benc
 
 ## Future boundary
 
-The 3.1.0 resolver and 3.1.1 Monte Carlo layer retain their documented defaults. Milestone [3.1.2](../milestones/3.1.2.md) added optional composite-key AVL ranking and completed a bounded synthetic comparison against heapsort; the [published results](../research/results-3.1.2.md) apply only to their recorded workloads. Milestone 3.1.3 implemented the JSON stdin/stdout adapter and independent Python subprocess example. The Python **web application**, authentication and database remain outside this C repository; see the [system diagram](system.md).
+The 3.1.0 resolver and 3.1.1 Monte Carlo layer retain their documented defaults. Milestone [3.1.2](../milestones/3.1.2.md) added optional composite-key AVL ranking and completed a bounded synthetic comparison against heapsort; the [published results](../research/results-3.1.2.md) apply only to their recorded workloads. Milestone 3.1.3 implemented the JSON stdin/stdout adapter and independent Python subprocess example. The 3.2.0 development adapter dispatches [wire 1.0 and 2.0](../integration/json-cli-v2.md) to the legacy and policy-aware native APIs; it contains no sporting mathematics. The Python **web application**, authentication and database remain outside this C repository; see the [system diagram](system.md).
 
 **See also:** [failure guarantees](../reference/failure-safety.md), [data flow](data-flow.md), and [API reference index](../index.md#module-sub-papers).

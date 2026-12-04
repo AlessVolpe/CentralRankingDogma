@@ -482,5 +482,9 @@ if (BUILD_TESTING)
                  COMMAND "${CMAKE_COMMAND}" -E env
                  "CRD_JSON_BINARY=$<TARGET_FILE:crd_json>"
                  "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/test_json_cli_native.py")
+        add_test(NAME json_cli_v2_native_contract
+                 COMMAND "${CMAKE_COMMAND}" -E env
+                 "CRD_JSON_BINARY=$<TARGET_FILE:crd_json>"
+                 "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/integration/test_json_cli_v2_native.py")
     endif ()
 endif ()

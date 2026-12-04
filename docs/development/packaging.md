@@ -28,7 +28,10 @@ python3 examples/python_subprocess_consumer/crd_consumer.py \
 
 The Python client uses only the standard library. It starts one subprocess per
 JSON request, separates JSON stdout from JSON-lines progress stderr, checks
-the response envelope and process status, and imposes a configurable timeout.
+the response envelope, explicit wire version and process status, and imposes
+a configurable timeout. The development executable also supports
+[wire 2.0](../integration/json-cli-v2.md); use its v2 fixture with the example
+only on a supporting build. The published v3.1.4 release supports wire 1.0.
 It is a demonstration consumer, not the future Python worker or web app.
 A build-specific `engine.id` is required for generated-calendar replay.
 

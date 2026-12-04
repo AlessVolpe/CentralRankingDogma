@@ -2,10 +2,10 @@
 
 ## Abstract
 
-**Status:** PRs 2–5 implement configurable scoring, all six ordered sporting
-criteria including group-dependent head-to-head, and native Monte Carlo
-batches under one explicit policy.
-Wire 2.0 remains planned; the released 3.1.4 package is unchanged.
+**Status:** PRs 2–6 implement configurable scoring, all six ordered sporting
+criteria including group-dependent head-to-head, native Monte Carlo batches
+under one explicit policy, and [wire 2.0](../integration/json-cli-v2.md)
+transport. The released 3.1.4 package is unchanged.
 This contract separates match scoring, championship accumulation, sporting
 order and presentation. It defines a general deterministic research policy;
 provider equivalence is a separate evidence question. See the

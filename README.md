@@ -30,7 +30,10 @@
 
 **Current native version:** 3.1.4 (first official release). Central Ranking Dogma provides a reusable ISO C11 library, an independently installed JSON subprocess adapter, and a [controlled research toolkit](research/README.md). Heapsort remains the default ranking backend, with an optional composite-key AVL backend and [published 3.1.2 evaluation](docs/research/results-3.1.2.md). The separately installed `crd-json` executable exposes JSON CLI v1 (`validate`, `generate`, `resolve`, `simulate`); the native library remains JSON-free. See the [integration contract](docs/integration/json-cli-v1.md), [packaging](docs/development/packaging.md) and [v3.1.4 release](https://github.com/AlessVolpe/CentralRankingDogma/releases/tag/v3.1.4).
 
-The next planned milestone is [3.2.0: configurable sporting policy](docs/milestones/3.2.0.md). Report vulnerabilities through the [security policy](SECURITY.md).
+The [3.2.0 development milestone](docs/milestones/3.2.0.md) now implements
+[JSON CLI 2.0](docs/integration/json-cli-v2.md) alongside the unchanged wire
+1.0 contract; independent provider verification and release closure remain
+pending. Report vulnerabilities through the [security policy](SECURITY.md).
 
 ## Read the research or use the library
 

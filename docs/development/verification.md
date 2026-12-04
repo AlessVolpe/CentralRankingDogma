@@ -51,6 +51,19 @@ consumer links the explicit batch API and configuration accessor. The legacy
 JSON CLI, legacy CSV/analysis contracts and existing research gates remain
 separate regression requirements. See the [batch reference](../reference/monte-carlo.md).
 
+## 3.2.0 versioned transport boundary
+
+`json_cli_native_contract` and `json_cli_v2_native_contract` test the actual
+linked executable. The latter checks strict explicit policy fields, native
+semantic validation, exact rankings and totals, cross-version rejection,
+replay, CSV observations, offline statistics and failure-atomic publication.
+The schema suite validates separate v1/v2 request, response and progress
+contracts. Installed-consumer tests also exercise both wire versions and
+reject inconsistent mocked responses. The optional differential runner
+compares legacy results, progress and CSV bytes against the previous native
+executable. See [wire 2.0](../integration/json-cli-v2.md) and its acceptance
+record in [3.2.0](../milestones/3.2.0.md).
+
 ## Evidence interpretation
 
 - Deterministic reference vectors verify reproducibility for their specified seeding semantics.

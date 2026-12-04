@@ -133,7 +133,7 @@ checks closed-form ranks before measuring performance.
 
 ## 8. Limitations
 
-The one-shot resolver does not generate Monte Carlo samples, prove a distribution of calendar outcomes, rank incomplete goal-statistics collections or select arbitrary nonconsecutive round subsets. The intrinsic and adjusted totals include **only** resolved rounds, not any separately finalized scores occurring after a gap. All results assume opponent-independent historical fantasy performances, which is a counterfactual modeling assumption rather than an empirical causal claim. Policy-aware Monte Carlo and wire 2.0 remain subsequent PRs. Provider equivalence is not inferred from synthetic native tests.
+The one-shot resolver does not generate Monte Carlo samples, prove a distribution of calendar outcomes, rank incomplete goal-statistics collections or select arbitrary nonconsecutive round subsets. The intrinsic and adjusted totals include **only** resolved rounds, not any separately finalized scores occurring after a gap. All results assume opponent-independent historical fantasy performances, which is a counterfactual modeling assumption rather than an empirical causal claim. Policy-aware Monte Carlo and [wire 2.0 transport](../integration/json-cli-v2.md) are implemented in PRs 5 and 6 respectively. Provider equivalence is not inferred from synthetic native tests.
 
 ## References
 

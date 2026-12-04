@@ -76,7 +76,7 @@ class NativeCliContract(unittest.TestCase):
                 self.assertEqual(rc, 2)
                 self.assertEqual(obj["error"]["code"], "INVALID_JSON")
         req = self.fixture("validate.request.json")
-        req["schema_version"] = "2.0"
+        req["schema_version"] = "3.0"
         rc, obj, _ = self.call(req)
         self.assertEqual((rc, obj["error"]["code"]), (2, "INVALID_SCHEMA_VERSION"))
 

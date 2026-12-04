@@ -70,6 +70,13 @@ python3 -m pytest -q research/tests
 python3 research/tools/run_experiments.py --smoke --native-dir build-gcc-release --output research/output/pr-c-smoke
 ```
 
+For wire 2.0 development, the installed-consumer suite checks both versions.
+To compare a pre-v2 executable with the candidate on the same host:
+
+```sh
+python3 tests/integration/compare_json_v1.py /path/to/old/crd-json /path/to/new/crd-json
+```
+
 The `--smoke` run is a *tooling* check, **not** a new scientific conclusion.
 Scientific evidence verification requires the originally recorded experiment
 artifacts and SHA-256 values; see [research procedure](../../research/README.md).

@@ -1,0 +1,97 @@
+{
+  "schema_version": "2.0",
+  "request_id": "example-001",
+  "engine": {
+    "version": "3.1.4",
+    "id": "example-build-v2"
+  },
+  "ok": true,
+  "operation": "resolve",
+  "result": {
+    "scope": "FULL_SEASON",
+    "calendar_kind": "original",
+    "evaluated_rounds": 1,
+    "provisional": false,
+    "standings": [
+      {
+        "team_uuid": "00000000-0000-0000-0000-000000000002",
+        "sporting_rank": 1,
+        "championship_points": 3,
+        "fantasy_total_tenths": 590,
+        "goal_difference": -1,
+        "played": 1,
+        "wins": 0,
+        "draws": 0,
+        "losses": 1,
+        "goals_for": 0,
+        "goals_against": 1,
+        "intrinsic_fantasy_total_tenths": 590
+      },
+      {
+        "team_uuid": "00000000-0000-0000-0000-000000000001",
+        "sporting_rank": 2,
+        "championship_points": 0,
+        "fantasy_total_tenths": 685,
+        "goal_difference": 1,
+        "played": 1,
+        "wins": 1,
+        "draws": 0,
+        "losses": 0,
+        "goals_for": 1,
+        "goals_against": 0,
+        "intrinsic_fantasy_total_tenths": 665,
+        "home_adjusted_fantasy_total_tenths": 685
+      }
+    ],
+    "fixtures": [
+      {
+        "round_index": 0,
+        "serie_a_matchday": 1,
+        "home_uuid": "00000000-0000-0000-0000-000000000001",
+        "away_uuid": "00000000-0000-0000-0000-000000000002",
+        "home_fantasy_tenths": 665,
+        "away_fantasy_tenths": 590,
+        "home_goals": 1,
+        "away_goals": 0,
+        "adjustment": "none"
+      }
+    ],
+    "effective_rules": {
+      "goal_thresholds_tenths": [
+        650,
+        690,
+        730,
+        770,
+        810,
+        850,
+        890,
+        930
+      ],
+      "post_eighth_step_tenths": 40,
+      "limit_victory_enabled": false,
+      "limit_victory_max_gap_tenths": 0,
+      "limit_victory_include_subthreshold": false,
+      "limit_draw_enabled": false,
+      "limit_draw_min_gap_tenths": 0,
+      "limit_draw_include_subthreshold": false,
+      "home_advantage_enabled": true,
+      "home_advantage_tenths": 20,
+      "home_advantage_exclude_final_cycle": false
+    },
+    "effective_sporting_policy": {
+      "championship_points": {
+        "win": 0,
+        "draw": 1,
+        "loss": 3
+      },
+      "ranking_criteria": [
+        "championship_points",
+        "head_to_head",
+        "fantasy_total",
+        "goals_against"
+      ],
+      "head_to_head_scope": "completed_season_only",
+      "fantasy_total_basis": "home_adjusted"
+    }
+  }
+}
