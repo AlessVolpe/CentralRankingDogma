@@ -1,9 +1,9 @@
 # Migration to Central Ranking Dogma (3.1.4)
 
 Milestone **3.1.4** changes the *project and developer-tooling identity* of the
-former `LeaderboardSystem` library. PR D sets the native package version to **3.1.4**; the GitHub Release will be
-created automatically after the verified change reaches `master`. This document
-describes the merged PR A/B/C interfaces, not a new C API or transport protocol.
+former `LeaderboardSystem` library. PR D set the native package version to
+**3.1.4**, published automatically after verification on `master`. This document
+describes the merged interfaces, not a new C API or transport protocol.
 
 ## CMake consumers
 

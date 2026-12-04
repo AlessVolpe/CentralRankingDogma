@@ -19,7 +19,7 @@
 
 ## Data and external systems
 
-Historical performances are fixed across simulated calendars by design. This is a counterfactual assumption, not a model of psychological reactions to different opponents. Imported scores already contain bonus/malus; applying those modifiers a second time would be incorrect. UUID creation and database storage belong to the future Python layer.
+Historical performances are fixed across simulated calendars by design. This is a counterfactual assumption, not a model of psychological reactions to different opponents. Imported scores already contain bonus/malus; applying those modifiers a second time would be incorrect. UUID creation and database storage belong to the separate [FDS application](https://github.com/AlessVolpe/FantacalcioDummySystem), not CRD. FDS 0.3.0 implements private competition persistence and immutable revisions; executable native integration remains planned.
 
 ## Limitations of the recorded 3.1.2 experiment
 

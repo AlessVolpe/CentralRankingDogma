@@ -79,6 +79,11 @@ allowlist, its regression tests and this guide together. No need to add scopes
 for the future Python application until its separate repository and pipeline
 are established.
 
+## Security reports
+
+Use the [security policy](SECURITY.md) for suspected vulnerabilities rather than
+public issues containing exploit details or private data.
+
 ## Repository contents
 
 Track C source, tests, documentation, CI, scripts and CMake files. Ignore generated builds, per-machine IDE caches, test logs, and temporary `*.patch` / `*.diff` files. Do not commit copied binary dependencies, credentials or unlicensed copyrighted source.

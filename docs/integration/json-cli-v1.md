@@ -10,13 +10,15 @@ examples are illustrative shape checks, not native golden results.
 
 ## 1. Purpose and ownership
 
-The future Python web application owns authentication, team registration, UUID
+The separate [FDS application](https://github.com/AlessVolpe/FantacalcioDummySystem) owns authentication, team registration, UUID
 creation, database persistence, authorized Fantagazzetta source import,
 background jobs, request timeouts and displaying decimal fantasy scores.
-An installed `crd-json` executable (Linux production target; Windows CI also supported) supplies stateless,
+An installed `crd-json` executable supplies stateless,
 validated access to the existing ISO C11 computational library. No Python,
 JSON, container or database dependency is introduced in the installed
-`CentralRankingDogma::central_ranking_dogma` static library. Windows remains a CI/test target.
+`CentralRankingDogma::central_ranking_dogma` static library. Linux is the
+intended production target; Windows UCRT64 is a verified distribution and
+development target, not a standalone Windows installer.
 
 - The CLI accepts one JSON document from **stdin**, terminated by EOF.
 - It emits exactly one complete JSON envelope followed by `\n` to **stdout**;
