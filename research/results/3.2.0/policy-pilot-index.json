@@ -1,0 +1,157 @@
+{
+  "binary_sha256": "34d221ff71607f2cb6cbc35c33fef52a8376f75d9389653f93233d74552a9ea7",
+  "build_description": "GCC 14.2.0 Release; Ninja; strict warnings; CRD_BUILD_BENCHMARKS=ON; no profiling/sanitizers",
+  "capture_tool_sha256": "b4e29d8a2c3cadcc193bd75b91df001aa2dd5b6eece0726f06fbea858860e09e",
+  "engine": {
+    "id": "3.1.4-c9a2c283c054834d",
+    "version": "3.1.4"
+  },
+  "matrix_sha256": "65cd4614ed9c4fd3a89fcb2107163bcf6abf68b4e33c80c38cfd11c08cb22815",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.13.5",
+  "schema": "crd-policy-pilot-index-v1",
+  "source_revision": "03ddf51d68386c83ff4ef2cd4774d70134b19013",
+  "source_tree": "92ebb4fcd22de5466edef08b52b7b5182bca53c9",
+  "tables": {
+    "policy-pilot-arms.csv": "a9a50ca9e1d6a0d6145a040f6a797ae0fbc80918049b2fbb026b141e09b518c0",
+    "policy-pilot-contrasts.csv": "238e91dcdabfe291f1036539ff219f0dc86770ad65d2d9a0d42a3c08e546c295"
+  },
+  "wire_schema_sha256": {
+    "request": "26fe9c120bfafb0681b783ffebee4c5c5142d8f0d2a458a45efd7e60dbe1fbc9",
+    "response": "5545f280f582124771311cdbd25f1b960333e35deca16ec5c31e165f80f6d354"
+  },
+  "workloads": [
+    {
+      "competition_sha256": "727372e41a44cb7432869d1037f90f1b6f6c7b5a15d6f7df982d68b5bc3c7a97",
+      "design_sha256": "19d8e1d33336f53b3338076b2c0d909f4cfbdb401da5f4135bb43aee185383bb",
+      "manifest_sha256": "4a2dfa136f362ca4f15951e2777d27aaea8a540a58289a7f354c5ce887f03de1",
+      "workload": "8-full_season-1301-heap"
+    },
+    {
+      "competition_sha256": "727372e41a44cb7432869d1037f90f1b6f6c7b5a15d6f7df982d68b5bc3c7a97",
+      "design_sha256": "1ba758880ac62edc1e4bd358ee01283b2f816b19e9ec84947a81ea6027cf77aa",
+      "manifest_sha256": "a1360d01035a89e41fde3d0c98c7c092c48f9c2caf8f8d812c85cbcf6b342a6f",
+      "workload": "8-full_season-2027-heap"
+    },
+    {
+      "competition_sha256": "727372e41a44cb7432869d1037f90f1b6f6c7b5a15d6f7df982d68b5bc3c7a97",
+      "design_sha256": "15f9f3f8e508afc9ac7711cd518a74edbe64a1d0c2c1a4717cdbebcf37a78297",
+      "manifest_sha256": "3a2f3d37d43384e2400ec56f902416540fe185735b86822d3b74b4212ca3dc08",
+      "workload": "8-full_season-5489-heap"
+    },
+    {
+      "competition_sha256": "c3c25ca67ac1fb768328af7459552ed4114db2da8852a27ebc8e5ee5c7fd3179",
+      "design_sha256": "96eea04e8b03afde3ccbd6718140cf120016183d1b4fb15e6412fd367ded7505",
+      "manifest_sha256": "a363a9acf87c38aaa71c1f9eebf46bbfa388a8975270b201889c322c283a6a06",
+      "workload": "8-finalized_prefix-1301-heap"
+    },
+    {
+      "competition_sha256": "c3c25ca67ac1fb768328af7459552ed4114db2da8852a27ebc8e5ee5c7fd3179",
+      "design_sha256": "89085798d9f3c6df66bccde9515058b7a77ce8703342e9ab6db4e0620c7b0f2b",
+      "manifest_sha256": "94cd9dd53b76ad3c2d3e070a9689c5a34d3ada9f45ecd41d9e6efe21412574a0",
+      "workload": "8-finalized_prefix-2027-heap"
+    },
+    {
+      "competition_sha256": "c3c25ca67ac1fb768328af7459552ed4114db2da8852a27ebc8e5ee5c7fd3179",
+      "design_sha256": "353d98e75dc26deb3fa347ba2e9a9446f0106a9182ac6f6d16720e06ef10b6d1",
+      "manifest_sha256": "6b2c0ce8c606b0d17ed50976bf1acd0e6c6f6c5cafd6f665284017ac815c7ee2",
+      "workload": "8-finalized_prefix-5489-heap"
+    },
+    {
+      "competition_sha256": "66de56f9d36bcced4515c091ae80d1d3568b9523fde9589a53a7e9a8e0953bb7",
+      "design_sha256": "13174da9646f541597183fad6e0c6ed32ca622fc9f13a672da5f301d96595f78",
+      "manifest_sha256": "52f1688f67f540ce3399f97a91722e1004dd4ec80ef1ad9a8e7c6a851187077a",
+      "workload": "10-full_season-1301-heap"
+    },
+    {
+      "competition_sha256": "66de56f9d36bcced4515c091ae80d1d3568b9523fde9589a53a7e9a8e0953bb7",
+      "design_sha256": "047baaff62b7fa25b29aa27167c5732ab9b20ff724e081bc90d47980a497494f",
+      "manifest_sha256": "f76bc12bbefeea471992aac583c0b7a77439f6ad03710aac0850e9fadfa27d7e",
+      "workload": "10-full_season-2027-heap"
+    },
+    {
+      "competition_sha256": "66de56f9d36bcced4515c091ae80d1d3568b9523fde9589a53a7e9a8e0953bb7",
+      "design_sha256": "5baac2c4041e3696d807bd31a4ad3a8ddade6f7aeb3e6fded519fa38d2bb82bd",
+      "manifest_sha256": "5ddbfca7cbbacf2203daa0f727993ea6ecb7643c207aae8d53fad6ed89a536a8",
+      "workload": "10-full_season-5489-heap"
+    },
+    {
+      "competition_sha256": "710b9f280c63fc4278fcfe2e754bd6ff22b884ddd76609ed21dc6fbeaaebc2f1",
+      "design_sha256": "cda0b63791b0df1358b5cf815487843ea9b3e5b292835b4c6ea21faa4e099f52",
+      "manifest_sha256": "1459e379dedd5353bc53eb1c4b05f249bc9d3c5f9610cfe7ea2f474328bcc077",
+      "workload": "10-finalized_prefix-1301-heap"
+    },
+    {
+      "competition_sha256": "710b9f280c63fc4278fcfe2e754bd6ff22b884ddd76609ed21dc6fbeaaebc2f1",
+      "design_sha256": "fca16ef13ba4008aad5f1564b46a17df9b8ca3890d07bcf17e933587934dcd39",
+      "manifest_sha256": "640da4011c1822d163170598022b85e4db509fd73e95282e060bc6d115835844",
+      "workload": "10-finalized_prefix-2027-heap"
+    },
+    {
+      "competition_sha256": "710b9f280c63fc4278fcfe2e754bd6ff22b884ddd76609ed21dc6fbeaaebc2f1",
+      "design_sha256": "594d730d8ec29e4da73e74483fd2b45cb543203dea428ca6cba0fc0547330772",
+      "manifest_sha256": "872009c59c06d40250775339874f306e243b260a4fa03ca3bd2567af09da5f81",
+      "workload": "10-finalized_prefix-5489-heap"
+    },
+    {
+      "competition_sha256": "4e5f836e48afc9d1f66d39532c9191acded82e302dfaa2779fb5843a473eb2ef",
+      "design_sha256": "0bffc45ce066f0c032ae1710b9f289aa1c5ee9503a579cfcf2d9261188e97916",
+      "manifest_sha256": "656992d143436addd409f4526127dd2ee938b5f5076f08865c3f89262d6dded3",
+      "workload": "12-full_season-1301-heap"
+    },
+    {
+      "competition_sha256": "4e5f836e48afc9d1f66d39532c9191acded82e302dfaa2779fb5843a473eb2ef",
+      "design_sha256": "358098ef13030065cf89d59fd93b2bd21a5aff3571de5ecd9df437eac7974d53",
+      "manifest_sha256": "5ca2d0dfc677cb67407de178a5c57599f7fa28fed0052f4dc9ffdbbed7c7b9ba",
+      "workload": "12-full_season-2027-heap"
+    },
+    {
+      "competition_sha256": "4e5f836e48afc9d1f66d39532c9191acded82e302dfaa2779fb5843a473eb2ef",
+      "design_sha256": "c1f52ff1599b3768243f671ecb34058b050c0ce31e00bfd572401aae55bde7da",
+      "manifest_sha256": "f72c6d699bb6a27bb0d9293b84e7732147634e4c86a6e4d2fb038c794add7b68",
+      "workload": "12-full_season-5489-heap"
+    },
+    {
+      "competition_sha256": "7e178889184a4d63296bd532e866e7565a58113ae968c5b45041dd6f3760dd39",
+      "design_sha256": "0baf88d78a6e0df1328adff3a6d30aa8bceb5880ebfc1cdd60e845336073b93b",
+      "manifest_sha256": "0d82aa0e1226c082e0c0ceb3e1d9d296c65733562c70368f4687e7e0e0cc3698",
+      "workload": "12-finalized_prefix-1301-heap"
+    },
+    {
+      "competition_sha256": "7e178889184a4d63296bd532e866e7565a58113ae968c5b45041dd6f3760dd39",
+      "design_sha256": "3eba5704cbeb8b3f6621a7957305065b0756189dfea0165f6541f22c7dd31098",
+      "manifest_sha256": "fc1578fac82413c128b7bb58e34f7b9f2ab2c4a7dc9708408c52df1ea369a9bf",
+      "workload": "12-finalized_prefix-2027-heap"
+    },
+    {
+      "competition_sha256": "7e178889184a4d63296bd532e866e7565a58113ae968c5b45041dd6f3760dd39",
+      "design_sha256": "5d5fe16d2c4c7328bc01e0b24728ca0b18722cbe57dc1670dec97ca3fe1ffc41",
+      "manifest_sha256": "429f53a5215131db5c115553a1eb8fe9fc744213748d37d77a6f5dd2820a6d20",
+      "workload": "12-finalized_prefix-5489-heap"
+    },
+    {
+      "competition_sha256": "66de56f9d36bcced4515c091ae80d1d3568b9523fde9589a53a7e9a8e0953bb7",
+      "design_sha256": "582d97e314dd3daf6d1f70a46f85a654d32694e76b9730133076ab9ca8646c01",
+      "manifest_sha256": "cffc893417c99c41e4662cd41353e9025ecff75e0d86cb5cda8f0c1ec2a3591a",
+      "workload": "10-full_season-1301-avl-recombine-independent"
+    },
+    {
+      "competition_sha256": "66de56f9d36bcced4515c091ae80d1d3568b9523fde9589a53a7e9a8e0953bb7",
+      "design_sha256": "9932e581101532faa1e8e38d015c7eaade36737160a3fa0199f358e8b3bdc598",
+      "manifest_sha256": "dc08c5804ec4d6e389de7da6748638f67dcaba22889b642b261721a52c799268",
+      "workload": "10-full_season-1301-heapsort-shuffle-chain"
+    },
+    {
+      "competition_sha256": "710b9f280c63fc4278fcfe2e754bd6ff22b884ddd76609ed21dc6fbeaaebc2f1",
+      "design_sha256": "a64719752d2e8a32ab43eeabdc7211cbd257c4df9dcde63ffd27ec9ff4cb3889",
+      "manifest_sha256": "0477868bc42099e799a00eb4058acacd569f9d39c889b85d55e470b36b32785b",
+      "workload": "10-finalized_prefix-1301-avl-recombine-independent"
+    },
+    {
+      "competition_sha256": "710b9f280c63fc4278fcfe2e754bd6ff22b884ddd76609ed21dc6fbeaaebc2f1",
+      "design_sha256": "2398ad7b6f31a8e08e6af99ccaa650001ac4cd6365973143f16a8fe795fdf741",
+      "manifest_sha256": "12b2b63b6eb78a8acd2d9762e1c4a6c1915b43e7f72e1194459e3f99893fa41e",
+      "workload": "10-finalized_prefix-1301-heapsort-shuffle-chain"
+    }
+  ]
+}

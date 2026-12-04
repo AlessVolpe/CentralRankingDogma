@@ -127,8 +127,9 @@ sample,attempt,evaluated_directed_fingerprint,team_uuid,sporting_rank,championsh
 existing CSV shape, without the two appended fields, and intrinsic semantics.
 Both protocols stage observations next to the destination and publish only
 after successful batch execution and response serialization. The legacy
-3.1.2 research analyzer rejects the policy-aware format; it must not pool
-these files before policy-aware provenance support is established. Bind the
+3.1.2 research analyzer rejects the policy-aware format. PR 7 provides a
+separate [provenance-aware research workflow](../research/policy-experiment.md)
+for matched complete wire 2.0 batches; it does not pool these with v1 files. Bind the
 CSV to the complete effective configuration in application provenance; never
 interpret an adjusted column as intrinsic. Rules/policy are absent in v1
 results and in the policy-independent generated calendar replay recipe. For new research, the application must record the

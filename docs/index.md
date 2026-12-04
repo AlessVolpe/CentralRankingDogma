@@ -37,6 +37,7 @@ GitHub Markdown is the canonical documentation source for the **3.1.4 native C11
 - [JSON CLI 2.0 contract](integration/json-cli-v2.md)
 - [Provider evidence and verification plan](research/provider-compatibility.md)
 - [Head-to-head algorithm and performance pilot](research/head-to-head-experiment.md)
+- [Matched-policy sensitivity experiments and evidence](research/policy-experiment.md)
 
 ## Architecture
 

@@ -32,7 +32,9 @@
 
 The [3.2.0 development milestone](docs/milestones/3.2.0.md) now implements
 [JSON CLI 2.0](docs/integration/json-cli-v2.md) alongside the unchanged wire
-1.0 contract; independent provider verification and release closure remain
+1.0 contract. The [matched-policy research pilot](docs/research/policy-experiment.md)
+records independent native verification and scoped synthetic evidence; provider
+runtime observations, callback portability repair and release closure remain
 pending. Report vulnerabilities through the [security policy](SECURITY.md).
 
 ## Read the research or use the library

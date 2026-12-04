@@ -32,6 +32,7 @@ endif ()
 if (BUILD_TESTING)
     # Correctness-only smoke check. Never gate CI on wall/CPU times.
     add_test(NAME head_to_head_compare_smoke COMMAND crd_head_to_head_compare 8 1 2)
+    add_test(NAME head_to_head_prefix_compare_smoke COMMAND crd_head_to_head_compare 10 1 2 3 2)
     add_test(NAME benchmark_smoke COMMAND crd_bench 1000 1)
     add_test(NAME ranking_compare_smoke
              COMMAND crd_ranking_compare 8 1 5489 3)

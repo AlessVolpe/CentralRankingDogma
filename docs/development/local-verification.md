@@ -77,7 +77,12 @@ To compare a pre-v2 executable with the candidate on the same host:
 python3 tests/integration/compare_json_v1.py /path/to/old/crd-json /path/to/new/crd-json
 ```
 
-The `--smoke` run is a *tooling* check, **not** a new scientific conclusion.
+The [policy experiment](../research/policy-experiment.md#reproduction-and-evidence)
+adds independent wire 2.0 capture, offline verification and exact binary
+replay. CI runs a small synthetic capture/replay with the real instrumented
+CLI. Use fresh output directories and the research requirements (including
+the pinned schema validator). The `--smoke` run is a *tooling* check, **not**
+a new scientific conclusion.
 Scientific evidence verification requires the originally recorded experiment
 artifacts and SHA-256 values; see [research procedure](../../research/README.md).
 

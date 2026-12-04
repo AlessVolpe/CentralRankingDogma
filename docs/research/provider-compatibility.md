@@ -233,6 +233,42 @@ A support answer can clarify documented semantics but is not a substitute for
 runtime observations. PRs 3–4 implement both explicit total bases and head-to-head scopes. The
 [head-to-head native contract](../../tests/contracts/test_head_to_head.c)
 now verifies Cases A–C against both native backends, including the completed
-partial-cycle variant of Case C. PR 7 records observed provider agreement and
-discrepancies. Any unresolved
+partial-cycle variant of Case C. PR 7 records the public documentation review and independent native
+expectations; provider runtime observations remain unavailable. Any unresolved
 provider-specific case remains unverified, not silently assumed equivalent.
+
+## PR 7 independent public-source review (2026-12-04)
+
+The provider's public [calendar competition guide](https://leghe.fantacalcio.it/guide-leghe-fantacalcio/gestione-competizioni/crea-una-competizione-a-calendario-web-81),
+[private league recommendations](https://www.fantacalcio.it/regolamenti/leghe-private)
+and [calculation options guide](https://leghe.fantacalcio.it/guide-leghe-fantacalcio/gestione-lega/impostazione-delle-opzioni-calcolo-79)
+were independently consulted again. The documents support configurable
+outcome awards, optional home bonus, ordered criteria after equal overall
+points, direct-encounter points rather than goals, configurable thresholds
+and bands, and inclusive adjacent-band/equal-band corrections. The
+calendar guide limits its stated last-cycle bonus option to odd cycle counts.
+This review does not certify every UI value or implementation detail. In
+particular, the recommendations concern final standings; that wording does
+not itself prove the live service's provisional activation behavior.
+
+| Evidence item | PR 7 status |
+| --- | --- |
+| Public feature and mathematical descriptions | Reviewed; compatible at described feature level |
+| Maintainer clarifications on grouping, recursion, gates and totals | Recorded; not independently observed |
+| Exact Cases A–D and modifier boundary expectations | Independently verified by the research oracle and existing native/wire contracts |
+| Runtime observation of actual provider goals and ranks with complete settings | Not available |
+| Negative awards, numeric limits, post-eighth rule and unequal completed-schedule counts | Unverified |
+| Provider compatibility certification | Not established; no blanket compatibility claim |
+
+For later authorized observations, record a case ID, provider version/season
+and date, permissions or public source, complete settings (including
+AUTOGOAL disabled and absence of administrative adjustments), input intrinsic
+scores and directed fixtures, all observed goals/points/fantapunti, displayed
+ranks and tie semantics. Preserve a redacted artifact hash when redistribution
+is permitted. Record separately the expected output and any discrepancy.
+If a setting or raw basis cannot be observed, mark the case inconclusive rather
+than inventing values. The [PR 7 research report](policy-experiment.md) provides
+native synthetic evidence only. No account access, scraping, provider support
+response or externally observed championship was used in this PR. Independent
+runtime provider validation remains a distinct requirement before any provider
+equivalence claim, even after the general native release.
