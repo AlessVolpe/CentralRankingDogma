@@ -160,6 +160,41 @@ int main(void) {
     monte_carlo_result_destroy(experiment);
     if (!ok) { competition_destroy(competition); return EXIT_FAILURE; }
 
+    /* The installed 3.2.0 policy-aware batch symbols and owned provenance. */
+    sporting_policy_t policy;
+    monte_carlo_configuration_t configuration;
+    monte_carlo_team_stats_t reverse_winner;
+    season_fantasy_totals_t totals;
+    if (sporting_policy_default(&policy)!=0 ||
+        match_rules_uniform_from(650U,40U,40U,&rules)!=0) {
+        competition_destroy(competition);
+        return EXIT_FAILURE;
+    }
+    policy.points=(championship_points_t){0U,1U,3U};
+    policy.criterion_count=3U;
+    policy.criteria[1]=SPORTING_HEAD_TO_HEAD;
+    policy.criteria[2]=SPORTING_FANTASY_TOTAL;
+    policy.head_to_head_scope=SPORTING_H2H_COMPLETED_SEASON_ONLY;
+    policy.fantasy_total_basis=SPORTING_FANTASY_TOTAL_HOME_ADJUSTED;
+    rules.home_advantage_enabled=true;
+    rules.home_advantage_tenths=15U;
+    mc_options.calendar.method=CALENDAR_METHOD_ROUND_SHUFFLE;
+    experiment=NULL;
+    ok = monte_carlo_run_with_policy(competition,&rules,&mc_options,&policy,
+                                     NULL,NULL,NULL,&experiment)==0 &&
+         monte_carlo_result_accepted(experiment)==2U &&
+         monte_carlo_result_configuration(experiment,&configuration)==0 &&
+         configuration.policy_aware && configuration.policy.points.loss==3U &&
+         configuration.rules.goal_thresholds_tenths[0]==650U &&
+         monte_carlo_result_team_at(experiment,1U,&reverse_winner)==0 &&
+         reverse_winner.first_place_finishes==2U && reverse_winner.mean_points==3.0 &&
+         season_resolution_rank_at(monte_carlo_result_baseline(experiment),0U,&first)==0 &&
+         first.team_index==1U &&
+         season_resolution_fantasy_totals_at(monte_carlo_result_baseline(experiment),1U,&totals)==0 &&
+         totals.intrinsic_fantasy_total_tenths==745U && totals.home_adjusted_fantasy_total_tenths==760U;
+    monte_carlo_result_destroy(experiment);
+    if (!ok) { competition_destroy(competition); return EXIT_FAILURE; }
+
     standings_t *standings = NULL;
     if (standings_create(competition, &standings) != 0) {
         competition_destroy(competition);

@@ -34,6 +34,34 @@ The empirical measure $\hat{p}(A)=k_A/n$ is descriptive for observed sampled cal
 - **Representativeness:** does the sampling mechanism explore its state space fairly? This remains an open scientific question; finite diversity tests are insufficient.
 - **Performance:** how do comparable heapsort and composite-key hashmap/BOSTree rank backends perform for completed seasons versus incremental standings updates? Keep ranking, generator, match-resolution and aggregation costs separate; see [performance](performance.md).
 
+## Policy as an experimental factor (3.2.0)
+
+Native policy-aware batches copy rules, sporting policy and generator options
+before baseline resolution. Record these effective values using the new
+configuration accessor alongside the immutable input identity, native build,
+CSV/artifact hashes and completion status. Do not compare raw struct bytes or
+use a seed or a calendar fingerprint as a complete provenance record.
+
+For paired policy contrasts, keep the input snapshot, evaluated scope,
+generator method/mode/options and seed fixed. Use the same attempt sequence
+and uniqueness constraints; verify accepted calendar identities and sample
+ordinals rather than assuming equal seeds alone establish pairing. Evaluate
+the original calendar separately under each arm's own policy. A failure
+invalidates that run; do not silently drop overflowing calendars or pool a
+truncated run with complete runs. Distinguish normal partial completions from
+errors and document the actual accepted denominator. Shared first place counts
+for each tied team. Home-adjusted totals are not the intrinsic observations.
+
+Changing award values can change the scale of championship points, so compare
+rank-based quantities or state the units and scales of each arm explicitly.
+Treat separate seed replications, not individual teams, inner iterations or
+a pair of policies on one draw, as independent units when justified by the
+protocol. Chain draws may be dependent. The exact six-calendar control in the
+[Monte Carlo reference](../reference/monte-carlo.md) verifies native aggregation;
+it is not evidence that a realistic league's schedule space is exhausted.
+The existing 3.1.2 analyzer intentionally rejects policy-aware CSV until
+provenance-aware analysis is implemented and independently validated.
+
 ## Validity threats
 
 A single league's historical team performances may not generalize to other seasons; score completeness matters; chain samples are autocorrelated; two-round moves may lack reachability; three-round backtracking is bounded; and fixed home/away counts remove some real-world variability. See [limitations](limitations.md) and [calendar sub-paper](../reference/calendar.md).

@@ -446,6 +446,23 @@ crd_apply_dev_options(test_monte_carlo_failures)
 set_target_properties(test_monte_carlo_failures PROPERTIES C_EXTENSIONS OFF)
 add_test(NAME monte_carlo_failure_contract COMMAND test_monte_carlo_failures)
 
+add_executable(test_policy_monte_carlo contracts/test_policy_monte_carlo.c)
+target_link_libraries(test_policy_monte_carlo PRIVATE CentralRankingDogma::central_ranking_dogma)
+crd_apply_dev_options(test_policy_monte_carlo)
+set_target_properties(test_policy_monte_carlo PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME policy_monte_carlo_contract COMMAND test_policy_monte_carlo)
+
+add_executable(test_policy_monte_carlo_failures adversarial/test_policy_monte_carlo_failures.c)
+target_include_directories(test_policy_monte_carlo_failures PRIVATE
+    ${PROJECT_SOURCE_DIR}/native/include ${PROJECT_SOURCE_DIR}/native/src/internal)
+target_compile_definitions(test_policy_monte_carlo_failures PRIVATE CRD_TEST_ALLOCATION_FAULTS)
+target_link_libraries(test_policy_monte_carlo_failures PRIVATE crd_fault_test)
+crd_apply_dev_options(test_policy_monte_carlo_failures)
+set_target_properties(test_policy_monte_carlo_failures PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME policy_monte_carlo_failures COMMAND test_policy_monte_carlo_failures)
+
+
+
 if (CRD_RESEARCH_PROFILE)
     add_executable(test_research_profile unit/test_research_profile.c)
     target_include_directories(test_research_profile PRIVATE

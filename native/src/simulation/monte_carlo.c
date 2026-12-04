@@ -14,7 +14,7 @@
 
 struct monte_carlo_result {
     monte_carlo_completion_t completion;
-    monte_carlo_options_t options; /* callback-free reproducibility metadata */
+    monte_carlo_configuration_t configuration; /* owned reproducibility metadata */
     size_t attempted, accepted, unique, duplicates, rounds, teams;
     calendar_diagnostics_t generation; /* all successful draws, even rejected */
     season_resolution_t *baseline;
@@ -212,7 +212,7 @@ void monte_carlo_result_destroy(monte_carlo_result_t *result) {
     free(result);
 }
 
-static int create_result(const monte_carlo_options_t *options,
+static int create_result(const monte_carlo_configuration_t *configuration,
                          season_resolution_t *baseline,
                          monte_carlo_result_t **out) {
     size_t teams = season_resolution_team_count(baseline);
@@ -223,7 +223,7 @@ static int create_result(const monte_carlo_options_t *options,
         positions_count > SIZE_MAX / sizeof(size_t)) return -EOVERFLOW;
     monte_carlo_result_t *result = leaderboard_alloc_calloc(1U, sizeof(*result));
     if (result == NULL) return -ENOMEM;
-    result->options = *options;
+    result->configuration = *configuration;
     result->teams = teams;
     result->rounds = season_resolution_round_count(baseline);
     result->stats = leaderboard_alloc_calloc(teams, sizeof(*result->stats));
@@ -294,28 +294,66 @@ static int write_observation_csv(FILE *stream, const monte_carlo_result_t *resul
         char uuid[TEAM_UUID_TEXT_SIZE];
         if (team_uuid_format(&result->stats[e.team_index].uuid, uuid) != 0)
             return -EINVAL;
+        season_fantasy_totals_t totals = {0};
+        uint32_t ranking_total = e.fantasy_total_tenths;
+        if (result->configuration.policy_aware) {
+            status = season_resolution_fantasy_totals_at(sample, pos, &totals);
+            if (status != 0) return status;
+            ranking_total = totals.ranking_fantasy_total_tenths;
+        }
         if (fprintf(stream, "%zu,%zu,%016" PRIx64 ",%s,%" PRIu32 ",%" PRIu32
-                    ",%" PRIu32 ",%" PRId64 ",%" PRIu32 ",%" PRIu32 "\n",
+                    ",%" PRIu32 ",%" PRId64 ",%" PRIu32 ",%" PRIu32,
                     result->accepted, attempt, hash, uuid, e.sporting_rank,
-                    e.standings.championship_points, e.fantasy_total_tenths,
+                    e.standings.championship_points, ranking_total,
                     e.goal_difference, e.goal_stats.goals_for,
                     e.goal_stats.goals_against) < 0) return -EIO;
+        if (result->configuration.policy_aware &&
+            fprintf(stream, ",%" PRIu32 ",%" PRIu32,
+                    totals.intrinsic_fantasy_total_tenths,
+                    totals.home_adjusted_fantasy_total_tenths) < 0) return -EIO;
+        if (fputc('\n', stream) == EOF) return -EIO;
     }
     return 0;
 }
 
-int monte_carlo_run(const competition_t *competition,
-                    const match_rules_t *rules,
-                    const monte_carlo_options_t *given,
-                    FILE *observation_csv,
-                    monte_carlo_progress_fn progress,
-                    void *progress_context,
-                    monte_carlo_result_t **out) {
+/* Both baseline and draws pass through the same dispatch. Legacy resolution
+ * deliberately does not compute adjusted totals or use configurable validation. */
+static int resolve_for_batch(const competition_t *competition,
+                             const calendar_t *calendar,
+                             const monte_carlo_configuration_t *configuration,
+                             season_resolution_t **out) {
+    const season_resolution_options_t options = {
+        configuration->options.scope, configuration->options.ranking_backend
+    };
+    if (configuration->policy_aware)
+        return season_resolve_with_policy(competition, calendar, &configuration->rules,
+                                          &options, &configuration->policy, out);
+    return season_resolve_with_options(competition, calendar, &configuration->rules,
+                                       &options, out);
+}
+
+static int run_batch(const competition_t *competition,
+                     const match_rules_t *rules,
+                     const monte_carlo_options_t *given,
+                     const sporting_policy_t *policy,
+                     FILE *observation_csv,
+                     monte_carlo_progress_fn progress,
+                     void *progress_context,
+                     monte_carlo_result_t **out) {
     if (out == NULL) return -EINVAL;
     *out = NULL;
-    const monte_carlo_options_t defaults = monte_carlo_options_default();
-    const monte_carlo_options_t *options = given != NULL ? given : &defaults;
-    if (competition == NULL || match_rules_validate(rules) != 0 ||
+    if (competition == NULL || rules == NULL) return -EINVAL;
+    monte_carlo_configuration_t configuration = {0};
+    configuration.rules = *rules;
+    configuration.options = given != NULL ? *given : monte_carlo_options_default();
+    configuration.policy_aware = policy != NULL;
+    if (policy != NULL) configuration.policy = *policy;
+    else (void)sporting_policy_default(&configuration.policy);
+    const monte_carlo_options_t *options = &configuration.options;
+    if ((configuration.policy_aware ?
+         match_rules_validate_configurable(&configuration.rules) :
+         match_rules_validate(&configuration.rules)) != 0 ||
+        sporting_policy_validate(&configuration.policy) != 0 ||
         (options->scope != SEASON_RESOLVE_FULL_SEASON &&
          options->scope != SEASON_RESOLVE_FINALIZED_PREFIX) ||
         (options->ranking_backend != SEASON_RANKING_HEAPSORT &&
@@ -325,13 +363,9 @@ int monte_carlo_run(const competition_t *competition,
         (options->track_uniqueness && options->uniqueness_memory_limit_bytes == 0U))
         return -EINVAL;
 
-    const season_resolution_options_t resolution_options = {
-        options->scope, options->ranking_backend
-    };
     season_resolution_t *baseline = NULL;
     LB_PROFILE_BEGIN(LEADERBOARD_PROFILE_RESOLUTION);
-    int status = season_resolve_with_options(competition, NULL, rules,
-                                             &resolution_options, &baseline);
+    int status = resolve_for_batch(competition, NULL, &configuration, &baseline);
     LB_PROFILE_END(LEADERBOARD_PROFILE_RESOLUTION);
     if (status != 0) return status;
     if (season_resolution_round_count(baseline) == 0U) {
@@ -339,7 +373,7 @@ int monte_carlo_run(const competition_t *competition,
         return -EAGAIN;
     }
     monte_carlo_result_t *result = NULL;
-    status = create_result(options, baseline, &result);
+    status = create_result(&configuration, baseline, &result);
     if (status != 0) { season_resolution_destroy(baseline); return status; }
 
     calendar_generator_t *generator = NULL;
@@ -359,9 +393,11 @@ int monte_carlo_run(const competition_t *competition,
     seen.fixture_bytes = fixture_bytes;
 
     if (observation_csv != NULL &&
-        fprintf(observation_csv,"sample,attempt,evaluated_directed_fingerprint,team_uuid,"
-                "sporting_rank,championship_points,fantasy_points_tenths,"
-                "goal_difference,goals_for,goals_against\n") < 0) {
+        (fprintf(observation_csv,"sample,attempt,evaluated_directed_fingerprint,team_uuid,"
+                 "sporting_rank,championship_points,fantasy_points_tenths,"
+                 "goal_difference,goals_for,goals_against%s\n",
+                 configuration.policy_aware ?
+                 ",intrinsic_fantasy_total_tenths,home_adjusted_fantasy_total_tenths" : "") < 0)) {
         status = -EIO;
         goto loop_failure;
     }
@@ -404,8 +440,7 @@ int monte_carlo_run(const competition_t *competition,
         }
         if (!duplicate || !options->unique_only) {
             LB_PROFILE_BEGIN(LEADERBOARD_PROFILE_RESOLUTION);
-            status = season_resolve_with_options(competition, calendar, rules,
-                                                 &resolution_options, &resolution);
+            status = resolve_for_batch(competition, calendar, &configuration, &resolution);
             LB_PROFILE_END(LEADERBOARD_PROFILE_RESOLUTION);
             calendar_destroy(calendar);
             calendar = NULL;
@@ -448,6 +483,13 @@ int monte_carlo_run(const competition_t *competition,
             s->population_variance_points = result->points_m2[i] /
                                              (double)s->observations;
     }
+    /* Detect buffered write failures before publishing a policy-aware result.
+     * Preserve the legacy caller-managed flush behavior. */
+    if (configuration.policy_aware && observation_csv != NULL &&
+        (fflush(observation_csv) != 0 || ferror(observation_csv))) {
+        status = -EIO;
+        goto loop_failure;
+    }
     seen_destroy(&seen);
     free(canonical);
     calendar_generator_destroy(generator);
@@ -462,11 +504,44 @@ failure:
     return status;
 }
 
+int monte_carlo_run(const competition_t *competition,
+                    const match_rules_t *rules,
+                    const monte_carlo_options_t *options,
+                    FILE *observation_csv,
+                    monte_carlo_progress_fn progress,
+                    void *progress_context,
+                    monte_carlo_result_t **out) {
+    return run_batch(competition, rules, options, NULL, observation_csv,
+                     progress, progress_context, out);
+}
+
+int monte_carlo_run_with_policy(const competition_t *competition,
+                                const match_rules_t *rules,
+                                const monte_carlo_options_t *options,
+                                const sporting_policy_t *policy,
+                                FILE *observation_csv,
+                                monte_carlo_progress_fn progress,
+                                void *progress_context,
+                                monte_carlo_result_t **out) {
+    if (out == NULL) return -EINVAL;
+    *out = NULL;
+    if (options == NULL || policy == NULL) return -EINVAL;
+    return run_batch(competition, rules, options, policy, observation_csv,
+                     progress, progress_context, out);
+}
+
+int monte_carlo_result_configuration(const monte_carlo_result_t *r,
+                                     monte_carlo_configuration_t *out) {
+    if (r == NULL || out == NULL) return -EINVAL;
+    *out = r->configuration;
+    return 0;
+}
+
 monte_carlo_completion_t monte_carlo_result_completion(const monte_carlo_result_t *r) {
     return r == NULL ? MONTE_CARLO_ATTEMPT_LIMIT : r->completion;
 }
 size_t monte_carlo_result_requested(const monte_carlo_result_t *r) {
-    return r == NULL ? 0U : r->options.requested_samples;
+    return r == NULL ? 0U : r->configuration.options.requested_samples;
 }
 size_t monte_carlo_result_attempts(const monte_carlo_result_t *r) {
     return r == NULL ? 0U : r->attempted;
@@ -481,12 +556,12 @@ size_t monte_carlo_result_team_count(const monte_carlo_result_t *r) {
     return r == NULL ? 0U : r->teams;
 }
 bool monte_carlo_result_uniqueness_tracked(const monte_carlo_result_t *r) {
-    return r != NULL && r->options.track_uniqueness;
+    return r != NULL && r->configuration.options.track_uniqueness;
 }
 int monte_carlo_result_uniqueness(const monte_carlo_result_t *r,
                                   size_t *unique, size_t *duplicates) {
     if (r == NULL || unique == NULL || duplicates == NULL) return -EINVAL;
-    if (!r->options.track_uniqueness) return -ENOTSUP;
+    if (!r->configuration.options.track_uniqueness) return -ENOTSUP;
     *unique = r->unique;
     *duplicates = r->duplicates;
     return 0;
@@ -527,6 +602,7 @@ int monte_carlo_write_summary_csv(const monte_carlo_result_t *r, FILE *stream) {
                "population_variance_points,mean_goal_difference") < 0) return -EIO;
     for (size_t rank = 1U; rank <= r->teams; ++rank)
         if (fprintf(stream,",rank_%zu_count",rank) < 0) return -EIO;
+    if (r->configuration.policy_aware && fputs(",policy_aware",stream) == EOF) return -EIO;
     if (fputc('\n',stream) == EOF) return -EIO;
 
     for (size_t i = 0U; i < r->teams; ++i) {
@@ -541,12 +617,12 @@ int monte_carlo_write_summary_csv(const monte_carlo_result_t *r, FILE *stream) {
         }
         if (pos == r->teams) return -EINVAL;
         if (fprintf(stream,"%s,%d,%zu,%zu,%zu,%zu,%" PRIu32 ",%d,%d,%d,",
-                    uuid,(int)r->completion,r->options.requested_samples,
-                    r->attempted,r->accepted,r->rounds,r->options.calendar.seed,
-                    (int)r->options.calendar.method,
-                    (int)r->options.calendar.sampling_mode,
-                    (int)r->options.track_uniqueness) < 0) return -EIO;
-        if (r->options.track_uniqueness) {
+                    uuid,(int)r->completion,r->configuration.options.requested_samples,
+                    r->attempted,r->accepted,r->rounds,r->configuration.options.calendar.seed,
+                    (int)r->configuration.options.calendar.method,
+                    (int)r->configuration.options.calendar.sampling_mode,
+                    (int)r->configuration.options.track_uniqueness) < 0) return -EIO;
+        if (r->configuration.options.track_uniqueness) {
             if (fprintf(stream,"%zu,%zu,",r->unique,r->duplicates) < 0) return -EIO;
         } else if (fputs(",,",stream) == EOF) return -EIO;
         if (fprintf(stream,"%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",%" PRIu64 ",",
@@ -567,7 +643,9 @@ int monte_carlo_write_summary_csv(const monte_carlo_result_t *r, FILE *stream) {
         for (size_t rank = 0U; rank < r->teams; ++rank)
             if (fprintf(stream,",%zu",r->positions[i*r->teams+rank]) < 0)
                 return -EIO;
+        if (r->configuration.policy_aware && fputs(",1",stream) == EOF) return -EIO;
         if (fputc('\n',stream) == EOF) return -EIO;
     }
+    if (r->configuration.policy_aware && fflush(stream) != 0) return -EIO;
     return ferror(stream) ? -EIO : 0;
 }

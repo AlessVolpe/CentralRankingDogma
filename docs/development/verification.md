@@ -39,6 +39,18 @@ tests and research tooling without changing those contracts. Use the
 for the current test commands. The installed-consumer test and native JSON CLI
 CTest run only when their corresponding build/test prerequisites are met.
 
+## 3.2.0 policy-aware batch boundary
+
+`policy_monte_carlo_contract` replays every accepted draw in the fixed test
+matrix, checks all raw observation rows and computes moments independently of
+online Welford accumulation. Its exhaustive six-calendar control supplies
+exact expected ranks and moments for standard and reverse awards.
+`policy_monte_carlo_failures` exercises both backends under allocation injection,
+late overflow, invalid inputs and Linux write/flush failures. The installed
+consumer links the explicit batch API and configuration accessor. The legacy
+JSON CLI, legacy CSV/analysis contracts and existing research gates remain
+separate regression requirements. See the [batch reference](../reference/monte-carlo.md).
+
 ## Evidence interpretation
 
 - Deterministic reference vectors verify reproducibility for their specified seeding semantics.

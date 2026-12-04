@@ -31,6 +31,11 @@ def load_batch(observation: Path, summary: Path) -> tuple[pd.DataFrame, pd.DataF
     obs = pd.read_csv(observation, dtype={"team_uuid": "string",
                                          "evaluated_directed_fingerprint": "string"})
     info = pd.read_csv(summary, dtype={"team_uuid": "string"})
+    # The 3.1.2 pooling contract lacks complete sporting-policy provenance.
+    # Even identical baseline ranks/points do not establish equal policies.
+    if ("intrinsic_fantasy_total_tenths" in obs or
+            "home_adjusted_fantasy_total_tenths" in obs or "policy_aware" in info):
+        raise ValueError("policy-aware CSV requires provenance-aware analysis; legacy pooling is unsupported")
     if not OBS_REQUIRED <= set(obs) or not SUMMARY_REQUIRED <= set(info):
         raise ValueError("CSV schema does not match native 3.1.1 output")
     if info.empty or info.team_uuid.duplicated().any():

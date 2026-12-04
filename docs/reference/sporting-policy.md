@@ -2,10 +2,10 @@
 
 ## Abstract
 
-**Status:** PR 4 implements all six ordered sporting criteria, including
-head-to-head, following PR 2 scoring primitives and PR 3 policy-aware scalar
-resolution. Policy-aware batch execution and wire 2.0 remain planned; the
-released 3.1.4 package is unchanged.
+**Status:** PRs 2–5 implement configurable scoring, all six ordered sporting
+criteria including group-dependent head-to-head, and native Monte Carlo
+batches under one explicit policy.
+Wire 2.0 remains planned; the released 3.1.4 package is unchanged.
 This contract separates match scoring, championship accumulation, sporting
 order and presentation. It defines a general deterministic research policy;
 provider equivalence is a separate evidence question. See the
@@ -302,8 +302,8 @@ inactive. No automatic detection of a provider profile is required.
 
 Use the existing public `match_rules_t` layout. New entry points accept a
 positive first threshold; existing functions retain their 660 restriction.
-The following scoring and standings functions are implemented in PR 2;
-the season and Monte Carlo signatures remain design targets:
+The following scoring and standings functions are implemented in PR 2,
+season resolution in PRs 3–4, and batch execution in PR 5:
 
 ```c
 int match_rules_uniform_from(uint32_t first_tenths, uint32_t step_tenths,
@@ -354,7 +354,11 @@ configuration pointers are required, read-only and borrowed for the call.
 The standings constructor copies awards into opaque owned storage; reset
 preserves them. The season and batch APIs must not retain borrowed pointers
 or expose internal mutable state. A batch uses a single effective policy for
-baseline and every accepted sample. Preserve public struct layouts, existing
+baseline and every accepted sample. PR 5 copies the complete configuration
+before baseline resolution and exposes it through `monte_carlo_result_configuration`.
+The [Monte Carlo reference](monte-carlo.md) defines policy-aware CSV fields,
+transaction boundaries and independent finite-population controls. Preserve
+public struct layouts, existing
 symbols, enum values, return conventions and old default results. Legacy
 wrappers select the legacy policy and legacy match validation; they must not
 accidentally accept a non-660 threshold. Use `-EINVAL` for invalid configuration,
