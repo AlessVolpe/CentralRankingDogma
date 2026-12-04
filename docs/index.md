@@ -29,13 +29,14 @@ GitHub Markdown is the canonical documentation source for the **3.1.4 native C11
 | [Failure safety](reference/failure-safety.md) | [Match scoring](reference/match.md) |
 | | [Season resolution](reference/season-resolution.md) |
 | | [Monte Carlo experiments](reference/monte-carlo.md) |
-| | [Sporting policy (3.2.0 design)](reference/sporting-policy.md) |
+| | [Sporting policy (3.2.0 development)](reference/sporting-policy.md) |
 
 ## Planned 3.2.0 integration
 
 - [Sporting-policy contract](reference/sporting-policy.md)
 - [JSON CLI 2.0 design](integration/json-cli-v2.md)
 - [Provider evidence and verification plan](research/provider-compatibility.md)
+- [Head-to-head algorithm and performance pilot](research/head-to-head-experiment.md)
 
 ## Architecture
 

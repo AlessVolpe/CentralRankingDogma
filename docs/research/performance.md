@@ -41,6 +41,15 @@ stage timings are measured separately and cannot be added together.
 
 Time and storage should be interpreted alongside their algorithmic cost models, not as absolute machine-independent numbers. Statistical analysis should report repeated-run variation and account for correlated chain samples. Avoid cross-machine speed comparisons without normalized configurations.
 
+## 3.2.0 head-to-head pilot
+
+The [controlled mini-table experiment](head-to-head-experiment.md) adds
+paired comparisons of the legacy, explicit scalar and head-to-head paths
+on identical deterministic workloads, varying the tie partition and final
+backend. Raw observations are separate from the historical 3.1.2 results.
+No timing threshold is a CI gate and no provider or sampling claim follows
+from these measurements.
+
 ## Verification
 
 See [build instructions](../development/building.md), [CTest](../development/verification.md) and [historical 3.0.10 benchmark contract](../archive/performance-release-3.0.10.md). The documentation migration performs no new performance measurement.

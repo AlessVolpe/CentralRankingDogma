@@ -33,6 +33,7 @@ installed include paths and the exported CMake target remain stable.
 | `examples/` | Independent C and Python consumers | Build against supported interfaces only |
 | `research/tools/` | Import, run, analyze, profile and evidence verification | Run from repository root; record provenance |
 | `research/results/3.1.2/` | Published scoped synthetic measurements | Immutable evidence; do not regenerate in maintenance PRs |
+| `research/results/3.2.0/` | Scoped head-to-head pilot observations | Retain raw paired blocks and source provenance; do not overwrite |
 | `schemas/` | Versioned JSON request/response/progress contracts | Historical `leaderboard-cli-v1-*` filenames are intentional |
 | `scripts/` | Documentation and commit-policy validation | Keep local commands aligned with GitHub Actions |
 | `docs/reference/` | Current scientific module papers | Document contracts, assumptions, proofs and limitations |

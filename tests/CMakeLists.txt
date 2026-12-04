@@ -378,6 +378,12 @@ set_target_properties(test_resolution_failures PROPERTIES C_EXTENSIONS OFF)
 add_test(NAME season_resolution_failures COMMAND test_resolution_failures)
 
 # 3.2.0 PR 3: explicit scalar policy resolution and error atomicity.
+add_executable(test_head_to_head contracts/test_head_to_head.c)
+target_link_libraries(test_head_to_head PRIVATE CentralRankingDogma::central_ranking_dogma)
+crd_apply_dev_options(test_head_to_head)
+set_target_properties(test_head_to_head PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME head_to_head_contract COMMAND test_head_to_head)
+
 add_executable(test_policy_resolution contracts/test_policy_resolution.c)
 target_link_libraries(test_policy_resolution PRIVATE CentralRankingDogma::central_ranking_dogma)
 crd_apply_dev_options(test_policy_resolution)

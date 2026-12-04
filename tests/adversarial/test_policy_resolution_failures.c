@@ -46,16 +46,31 @@ static int allocation_and_validation(void) {
     p.criteria[1]=SPORTING_CHAMPIONSHIP_POINTS;
     CHECK(season_resolve_with_policy(c,NULL,&rules,&opts,&p,&r)==-EINVAL && r==NULL);
     p.criteria[1]=SPORTING_HEAD_TO_HEAD;
-    CHECK(season_resolve_with_policy(c,NULL,&rules,&opts,&p,&r)==-ENOTSUP && r==NULL);
+    /* Exercise every active mini-table allocation, including its group map. */
+    for (unsigned backend=0U;backend<2U;++backend) {
+        opts.ranking_backend=(season_ranking_backend_t)backend;
+        size_t failures=0U;bool success=false;
+        for (size_t i=0U;i<256U;++i) {
+            r=(season_resolution_t *)(uintptr_t)1U;
+            leaderboard_alloc_fail_after(i);
+            const int status=season_resolve_with_policy(c,NULL,&rules,&opts,&p,&r);
+            leaderboard_alloc_reset();
+            if (status==-ENOMEM) {CHECK(r==NULL);++failures;}
+            else {CHECK(status==0 && r!=NULL);season_resolution_destroy(r);success=true;break;}
+        }
+        CHECK(success && failures>=11U);
+    }
     p.head_to_head_scope=SPORTING_H2H_COMPLETED_SEASON_ONLY;
     opts.scope=SEASON_RESOLVE_FINALIZED_PREFIX;
-    CHECK(season_resolve_with_policy(c,NULL,&rules,&opts,&p,&r)==-ENOTSUP && r==NULL);
+    CHECK(season_resolve_with_policy(c,NULL,&rules,&opts,&p,&r)==0);
+    season_resolution_destroy(r);
     competition_destroy(c);
-    /* Even an inactive completed-season-only criterion is not implemented
-     * in this intermediate release. Do not silently drop it. */
+    /* Inactive head-to-head must be skipped, not reject the valid policy. */
     f.scores[0].score=(fantasy_score_t){0U,FANTASY_SCORE_PENDING};
     CHECK(competition_create(&f.input,&c)==0);
-    CHECK(season_resolve_with_policy(c,NULL,&rules,&opts,&p,&r)==-ENOTSUP && r==NULL);
+    CHECK(season_resolve_with_policy(c,NULL,&rules,&opts,&p,&r)==0);
+    CHECK(season_resolution_round_count(r)==0U);
+    season_resolution_destroy(r);
     competition_destroy(c);
     return EXIT_SUCCESS;
 }
