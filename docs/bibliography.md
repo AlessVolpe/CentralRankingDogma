@@ -29,3 +29,11 @@ Donald E. Knuth (1998). *The Art of Computer Programming, Volume 3: Sorting and 
 ## Fantacalcio (n.d.)
 
 Fantacalcio (n.d.). *Impostazione delle Opzioni Calcolo*. Leghe Fantacalcio official rules guide. [Source](https://leghe.fantacalcio.it/guide-leghe-fantacalcio/gestione-lega/impostazione-delle-opzioni-calcolo-79). Citation key: `fantacalcioOptions`.
+
+## Fantacalcio (n.d.), calendar competitions
+
+Fantacalcio (n.d.). *Crea una competizione a calendario*. Leghe Fantacalcio official guide. [Source](https://leghe.fantacalcio.it/guide-leghe-fantacalcio/gestione-competizioni/crea-una-competizione-a-calendario-web-81). Accessed 2026-12-04. Citation key: `fantacalcioCalendar`.
+
+## Fantacalcio (n.d.), private leagues
+
+Fantacalcio (n.d.). *Regolamento Fantacalcio leghe private*, sections 11 and 13. [Source](https://www.fantacalcio.it/regolamenti/leghe-private). Accessed 2026-12-04. Citation key: `fantacalcioPrivateLeagues`.
