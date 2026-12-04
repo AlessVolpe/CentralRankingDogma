@@ -11,6 +11,7 @@
 
 struct standings {
     size_t team_count;
+    championship_points_t points; /* copied configuration, retained on reset */
     team_uuid_t *ids;       /* UUID-sorted, private copy */
     standing_entry_t *entries;
     standings_goal_stats_t *goals;

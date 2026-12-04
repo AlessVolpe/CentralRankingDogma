@@ -21,9 +21,16 @@ void standings_destroy(standings_t *s) {
 }
 
 int standings_create(const competition_t *competition, standings_t **out) {
+    const championship_points_t legacy = {3U, 1U, 0U};
+    return standings_create_with_points(competition, &legacy, out);
+}
+
+int standings_create_with_points(const competition_t *competition,
+                                 const championship_points_t *points,
+                                 standings_t **out) {
     if (out == NULL) return -EINVAL;
     *out = NULL;
-    if (competition == NULL) return -EINVAL;
+    if (competition == NULL || points == NULL) return -EINVAL;
 
     const size_t n = competition_team_count(competition);
     if (n == 0U || n > UINT32_MAX ||
@@ -34,6 +41,7 @@ int standings_create(const competition_t *competition, standings_t **out) {
     standings_t *s = leaderboard_alloc_calloc(1U, sizeof(*s));
     if (s == NULL) return -ENOMEM;
     s->team_count = n;
+    s->points = *points;
     s->ids = leaderboard_alloc_calloc(n, sizeof(*s->ids));
     s->entries = leaderboard_alloc_calloc(n, sizeof(*s->entries));
     s->goals = leaderboard_alloc_calloc(n, sizeof(*s->goals));
@@ -106,33 +114,31 @@ void standings_reset(standings_t *s) {
 /* Compute into a temporary copy, leaving the caller's state unchanged when
  * the update cannot be represented in uint32_t. */
 static int updated_entry(const standing_entry_t *old,
+                         const championship_points_t *points,
                          standings_result_t result, standing_entry_t *next) {
-    if (result != STANDINGS_WIN && result != STANDINGS_DRAW &&
-        result != STANDINGS_LOSS) return -EINVAL;
-
     *next = *old;
+    uint32_t *counter;
+    uint32_t award;
     switch (result) {
         case STANDINGS_WIN:
-            if (next->wins == UINT32_MAX ||
-                next->championship_points > UINT32_MAX - 3U)
-                return -EOVERFLOW;
-            next->wins++;
-            next->championship_points += 3U;
+            counter = &next->wins;
+            award = points->win;
             break;
         case STANDINGS_DRAW:
-            if (next->draws == UINT32_MAX ||
-                next->championship_points == UINT32_MAX)
-                return -EOVERFLOW;
-            next->draws++;
-            next->championship_points++;
+            counter = &next->draws;
+            award = points->draw;
             break;
         case STANDINGS_LOSS:
-            if (next->losses == UINT32_MAX) return -EOVERFLOW;
-            next->losses++;
+            counter = &next->losses;
+            award = points->loss;
             break;
         default:
             return -EINVAL;
     }
+    if (*counter == UINT32_MAX || award > UINT32_MAX - next->championship_points)
+        return -EOVERFLOW;
+    ++*counter;
+    next->championship_points += award;
     return 0;
 }
 
@@ -141,7 +147,7 @@ int standings_record_result(standings_t *s, team_index_t idx,
     if (s == NULL) return -EINVAL;
     if ((size_t)idx >= s->team_count) return -ERANGE;
     standing_entry_t next;
-    int status = updated_entry(&s->entries[idx], result, &next);
+    int status = updated_entry(&s->entries[idx], &s->points, result, &next);
     if (status != 0) return status;
     s->entries[idx] = next;
     return 0;
@@ -159,9 +165,9 @@ int standings_record_match(standings_t *s, team_index_t home,
         home_result == STANDINGS_WIN ? STANDINGS_LOSS :
         home_result == STANDINGS_LOSS ? STANDINGS_WIN : STANDINGS_DRAW;
     standing_entry_t home_next, away_next;
-    int status = updated_entry(&s->entries[home], home_result, &home_next);
+    int status = updated_entry(&s->entries[home], &s->points, home_result, &home_next);
     if (status != 0) return status;
-    status = updated_entry(&s->entries[away], away_result, &away_next);
+    status = updated_entry(&s->entries[away], &s->points, away_result, &away_next);
     if (status != 0) return status;
     s->entries[home] = home_next;
     s->entries[away] = away_next;
@@ -197,9 +203,9 @@ int standings_record_scored_match(standings_t *s, team_index_t home,
                                       result == STANDINGS_LOSS ? STANDINGS_WIN : STANDINGS_DRAW;
     standing_entry_t h, a;
     standings_goal_stats_t hs, as;
-    int status = updated_entry(&s->entries[home], result, &h);
+    int status = updated_entry(&s->entries[home], &s->points, result, &h);
     if (status != 0) return status;
-    status = updated_entry(&s->entries[away], other, &a);
+    status = updated_entry(&s->entries[away], &s->points, other, &a);
     if (status != 0) return status;
     status = updated_goals(&s->goals[home], hg, ag, &hs);
     if (status != 0) return status;

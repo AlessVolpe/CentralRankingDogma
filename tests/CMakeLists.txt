@@ -311,6 +311,15 @@ crd_apply_dev_options(test_standings_failures)
 set_target_properties(test_standings_failures PROPERTIES C_EXTENSIONS OFF)
 add_test(NAME standings_failure_contract COMMAND test_standings_failures)
 
+add_executable(test_configurable_standings adversarial/test_configurable_standings.c)
+target_include_directories(test_configurable_standings PRIVATE
+    ${PROJECT_SOURCE_DIR}/native/include ${PROJECT_SOURCE_DIR}/native/src/internal)
+target_compile_definitions(test_configurable_standings PRIVATE CRD_TEST_ALLOCATION_FAULTS)
+target_link_libraries(test_configurable_standings PRIVATE crd_fault_test)
+crd_apply_dev_options(test_configurable_standings)
+set_target_properties(test_configurable_standings PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME configurable_standings_contract COMMAND test_configurable_standings)
+
 # 3.0.12: fixture permutations and strict rematch cooldown.
 add_executable(test_calendar contracts/test_calendar.c)
 target_link_libraries(test_calendar PRIVATE CentralRankingDogma::central_ranking_dogma)
