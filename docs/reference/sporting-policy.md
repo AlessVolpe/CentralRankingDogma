@@ -399,7 +399,9 @@ calendars, pending gaps, no encounters, zero and maximum awards, corrected
 outcomes and fault-injected group-map/backend construction. Provider
 equivalence remains unverified. See the [milestone record](../milestones/3.2.0.md)
 and [pilot experiment](../research/head-to-head-experiment.md) for scoped
-execution evidence.
+execution evidence. PR 7 adds a separate [paired wire 2.0 research oracle](../research/policy-experiment.md)
+with independent fixed Cases A–D and verified matched-calendar statistics.
+These observations remain synthetic, not provider runtime evidence.
 
 ## 8. Limitations
 

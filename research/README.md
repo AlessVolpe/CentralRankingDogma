@@ -37,6 +37,37 @@ performance or representativeness study. The existing 3.1.2 CSV analyzer
 rejects the new format rather than pooling policy-distinct experiments; see
 [policy experimental controls](../docs/research/methodology.md#policy-as-an-experimental-factor-320).
 
+## Milestone 3.2.0 matched-policy pilot
+
+The [PR 7 scientific report](../docs/research/policy-experiment.md) describes
+five policy treatments evaluated on matched generated calendar ordinals, with
+separate seed/size/scope cells. The research-only
+[`policy_experiment.py`](tools/policy_experiment.py) captures strict wire 2.0
+requests/responses, complete calendar transcripts and observation CSVs, binds
+them to a versioned manifest and independently checks fixture constraints,
+scoring, ranks and native statistical aggregates. It requires a complete
+batch, explicit generator options and 1–256 attempts with all attempts
+accepted. Offline verification checks bytes and model consistency, not
+cryptographic attestation or external provider results. Only use trusted,
+authorized input and output directories. The frozen four-team
+[example capture](examples/policy-pairs/) is synthetic, not pilot data.
+
+```sh
+python research/tools/policy_pilot.py research/output/design.json --teams 10 --scope FINALIZED_PREFIX --seed 1301 --samples 32
+python research/tools/policy_experiment.py capture build-release/crd-json research/output/design.json research/output/pairs --source-revision "$(git rev-parse HEAD)" --source-tree "$(git rev-parse 'HEAD^{tree}')" --build-description "GCC Release, Ninja, strict warnings"
+python research/tools/policy_experiment.py verify research/output/pairs
+python research/tools/policy_experiment.py replay research/output/pairs build-release/crd-json
+```
+
+Create `research/output` first and use fresh output paths. Record your actual
+build configuration. Exact replay requires the identical executable hash.
+[`policy_matrix.py`](tools/policy_matrix.py) runs or audits the full predeclared
+matrix; see the [report](../docs/research/policy-experiment.md#reproduction-and-evidence).
+The supplementary archive is retained externally with SHA-256 in the
+[public results directory](results/3.2.0/). The original 3.1.2 analyzer and
+PR 4 pilot remain separate. The additional schema validator is a research/test
+dependency, not a native runtime dependency.
+
 ## Data provenance and privacy
 
 1. **Synthetic**: `crd-season-experiment 8|10|12 ...` generates fixed,

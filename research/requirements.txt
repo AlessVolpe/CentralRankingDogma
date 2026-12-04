@@ -6,3 +6,6 @@ scipy==1.17.0
 matplotlib==3.10.8
 pytest==9.0.3
 psutil==7.2.2
+
+# Schema verification for policy-aware wire 2.0 research captures.
+-r ../tests/requirements-json-contract.txt

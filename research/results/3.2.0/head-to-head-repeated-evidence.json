@@ -1,0 +1,35 @@
+{
+  "benchmark_source_sha256": "fb5c4b85c880dcbd673ad664792099ae61b92ee61ec925d0b2d15e9baa9798e5",
+  "build_description": "Release; Ninja; CRD_WARNINGS_AS_ERRORS=ON; CRD_BUILD_BENCHMARKS=ON; ordinary/profile separate; no sanitizers",
+  "cgroup_cpu_quota": "400000 100000",
+  "cmake": "cmake version 3.31.6",
+  "compiler": "gcc (Debian 14.2.0-19) 14.2.0",
+  "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+  "executables": {
+    "profile": "451a894cba214039f8532b66431334574ebd787ce6c797b922bdb235b5f9220f",
+    "release": "d61d22dd814eafcde4d3b2a3bf0fe31ca92b708604ccbb2a5a5e3a75cd1e38ec"
+  },
+  "native_source_revision": "03ddf51d68386c83ff4ef2cd4774d70134b19013",
+  "native_source_tree": "92ebb4fcd22de5466edef08b52b7b5182bca53c9",
+  "observations": {
+    "head-to-head-plain-repeated.csv": "4d3e904c2e80b96383f2e6f56d52f8a9d3e2dec80797ba7df5e494942ff6d03a",
+    "head-to-head-profile-repeated.csv": "c19ef04e4794e02a1e96c63dd742dfede55a9a7c06df49fccdf8d94f284e92a1"
+  },
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "schema": "crd-head-to-head-repeated-evidence-v1",
+  "summarizer_sha256": "f1a69d763418f983b6f9063be310c2d2b9bd97b5c668778e5a0da86fd45cca2b",
+  "workloads": {
+    "blocks": 6,
+    "evaluated_cycles": [
+      2,
+      3
+    ],
+    "iterations": 1000,
+    "scheduled_cycles": 3,
+    "teams": [
+      8,
+      10,
+      12
+    ]
+  }
+}

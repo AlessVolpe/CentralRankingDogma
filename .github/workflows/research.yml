@@ -22,6 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned wire schema validator
+        run: python -m pip install -r tests/requirements-json-contract.txt
       - name: Configure native instrumented benchmark
         run: >-
           cmake -S . -B build-profile -G Ninja
@@ -33,6 +38,12 @@ jobs:
         run: cmake --build build-profile --parallel
       - name: Regression suite (no timing thresholds)
         run: ctest --test-dir build-profile --output-on-failure
+      - name: Matched policy capture and exact replay smoke
+        run: |
+          mkdir -p research/output
+          python research/tools/policy_pilot.py research/output/policy-smoke-design.json --teams 4 --scope FINALIZED_PREFIX --seed 1301 --samples 6
+          python research/tools/policy_experiment.py capture build-profile/crd-json research/output/policy-smoke-design.json research/output/policy-smoke --source-revision "$(git rev-parse HEAD)" --source-tree "$(git rev-parse 'HEAD^{tree}')" --build-description "GitHub Actions instrumented Release smoke"
+          python research/tools/policy_experiment.py replay research/output/policy-smoke build-profile/crd-json
   python-methodology:
     runs-on: ubuntu-latest
     steps:

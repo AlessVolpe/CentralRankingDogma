@@ -59,8 +59,11 @@ a pair of policies on one draw, as independent units when justified by the
 protocol. Chain draws may be dependent. The exact six-calendar control in the
 [Monte Carlo reference](../reference/monte-carlo.md) verifies native aggregation;
 it is not evidence that a realistic league's schedule space is exhausted.
-The existing 3.1.2 analyzer intentionally rejects policy-aware CSV until
-provenance-aware analysis is implemented and independently validated.
+The existing 3.1.2 analyzer still intentionally rejects policy-aware CSV.
+PR 7 provides a separate [paired wire 2.0 research workflow](policy-experiment.md)
+with versioned manifests, independent fixture/rank/statistics verification,
+complete matched batches and per-cell descriptive contrasts. It does not
+pool scopes, samplers or policy configurations.
 
 ## Validity threats
 

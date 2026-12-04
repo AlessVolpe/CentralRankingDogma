@@ -48,3 +48,36 @@ def test_reject_unmatched_blocks(tmp_path: Path, corruption: str) -> None:
         writer.writerows(rows)
     with pytest.raises(ValueError):
         summarize(path)
+
+
+def test_distinguish_scheduled_and_evaluated_cycles(tmp_path: Path) -> None:
+    with (RESULTS / "head-to-head-plain-pilot.csv").open(newline="", encoding="utf-8") as source:
+        rows = [r for r in csv.DictReader(source) if r["teams"] == "8"]
+    extended = [dict(r, scheduled_rounds=str(cycles*7)) for cycles in (1, 3) for r in rows]
+    path = tmp_path / "mixed-scopes.csv"
+    with path.open("w", newline="", encoding="utf-8") as target:
+        writer = csv.DictWriter(target, fieldnames=list(extended[0]))
+        writer.writeheader()
+        writer.writerows(extended)
+    results = summarize(path)
+    assert len(results) == 12
+    assert {r["scheduled_rounds"] for r in results} == {7, 21}
+    assert all(r["rounds"] == 7 and r["blocks"] == 6 for r in results)
+
+
+def test_frozen_repeated_results() -> None:
+    import hashlib
+    import json
+    metadata=json.loads((RESULTS/"head-to-head-repeated-evidence.json").read_text(encoding="utf-8"))
+    paths=[RESULTS/f"head-to-head-{v}-repeated.csv" for v in ("plain","profile")]
+    for path in paths:
+        assert hashlib.sha256(path.read_bytes()).hexdigest()==metadata["observations"][path.name]
+    plain,profile=(summarize(path) for path in paths)
+    assert len(plain)==len(profile)==36
+    for a,b in zip(plain,profile):
+        assert (a["teams"],a["scheduled_rounds"],a["rounds"],a["regime"],a["backend"]) == (b["teams"],b["scheduled_rounds"],b["rounds"],b["regime"],b["backend"])
+        assert a["scheduled_rounds"]==3*(a["teams"]-1)
+        assert a["rounds"] in (2*(a["teams"]-1),3*(a["teams"]-1))
+        assert a["blocks"]==b["blocks"]==6
+        assert b["extra_ranking_allocations"]==1
+        assert b["extra_ranking_requested_bytes"]==4*b["teams"]

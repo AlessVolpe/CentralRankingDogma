@@ -19,3 +19,8 @@ CMakeLists.txt text eol=lf
 *.gif binary
 *.pdf binary
 *.zip binary
+
+# Byte-exact synthetic evidence (manifest SHA-256 verification on all hosts).
+research/examples/policy-pairs/*.csv text eol=lf
+research/results/3.2.0/policy-pilot-*.csv text eol=lf
+research/results/3.2.0/head-to-head-*-repeated.csv text eol=lf

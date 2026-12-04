@@ -204,3 +204,8 @@ experiment should add matched realistic, partial-season and repeated-schedule
 workloads, policy-dependent rank displacement, multiple independent runs,
 platform metadata, and where justified whole-process heap profiling. Preserve
 these pilot records rather than silently replacing them with later results.
+
+PR 7 extends this controlled design to repeated scheduling cycles and
+completed-cycle prefixes. Its new raw observations and separate policy
+sensitivity study are in the [PR 7 report](policy-experiment.md). The PR 4
+observations and source identities above remain unchanged.
